@@ -111,6 +111,9 @@ public class EyesController : MonoBehaviour
     m_LookSequence = ActionMaster.Actions.Sequence();
     m_BlinkSequence = ActionMaster.Actions.Sequence();
     BlinkDelay();
+
+    Debug.Log(new {rightEyeAngle, leftEyeAngle,
+      m_EyeAngleOffset, m_RightLookAngle, m_LeftLookAngle});
   }
 
 
