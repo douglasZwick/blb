@@ -36,6 +36,8 @@ public class PlatformerMover : MonoBehaviour
   float m_LatestBoostFullDuration;
   readonly float m_BoostWallDetectionEpsilon = 0.001f;
 
+  public bool Grounded => m_Grounded;
+
 
   private void Awake()
   {

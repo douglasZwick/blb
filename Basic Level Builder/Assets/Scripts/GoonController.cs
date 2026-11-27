@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
 using NewestFileData;
+using UnityEngine.InputSystem;
 
 [RequireComponent(typeof(PlatformerMover))]
 [RequireComponent(typeof(TileDirection))]
@@ -20,12 +21,25 @@ public class GoonController : MonoBehaviour
     Ramping,
   }
 
+  public enum EdgeBehavior
+  {
+    None,
+    Turn,
+    Jump,
+  }
+
   public float m_WaitDuration = 0.1f;
   public float m_RampDuration = 0.5f;
+  public float m_EdgeThreshold = 0.1f;
+  public float m_RaycastReferenceHeight = 0.55f;
+  public EdgeBehavior m_EdgeBehavior = EdgeBehavior.None;
+  public bool m_WalksOnDeadly = true;
   public Events m_Events;
 
+  Transform m_Transform;
   PlatformerMover m_Mover;
   TileDirection m_TileDirection;
+  LayerMask m_RaycastLayerMask;
   float m_InputAxis = 0;
   Direction m_FacingDirection = Direction.RIGHT;
   State m_State = State.Moving;
@@ -35,8 +49,12 @@ public class GoonController : MonoBehaviour
 
   private void Awake()
   {
+    m_Transform = transform;
     m_Mover = GetComponent<PlatformerMover>();
     m_TileDirection = GetComponent<TileDirection>();
+
+    m_RaycastLayerMask = m_WalksOnDeadly ?
+      LayerMask.GetMask("Default", "Deadly") : LayerMask.GetMask("Default");
 
     BeginRamping();
   }
@@ -51,6 +69,7 @@ public class GoonController : MonoBehaviour
       case State.Moving:
         GatherInput();
         HandleMovement();
+        CheckEdge();
         CheckContacts();
         break;
 
@@ -60,6 +79,7 @@ public class GoonController : MonoBehaviour
         GatherInput();
         HandleMovement();
         CheckContacts();
+        CheckEdge();
         break;
 
       default:
@@ -116,6 +136,57 @@ public class GoonController : MonoBehaviour
   {
     if (m_ShouldTurnAround)
       BeginWaiting();
+  }
+
+
+  void CheckEdge()
+  {
+    // Don't check for an edge if the EdgeBehavior doesn't require it
+    if (m_EdgeBehavior == EdgeBehavior.None) return;
+    // Don't check for an edge if we're airborne
+    if (!m_Mover.Grounded) return;
+
+    var edgeRayStartLocalX = 0.5f - m_EdgeThreshold;
+
+    if (m_FacingDirection == Direction.LEFT)
+      edgeRayStartLocalX = -edgeRayStartLocalX;
+
+    var edgeRayStartLocal = Vector3.right * edgeRayStartLocalX;
+
+    var edgeRayStart = m_Transform.TransformPoint(edgeRayStartLocal);
+    var edgeRayLength = 1.1f;
+    var layerMask = m_RaycastLayerMask;
+    var raycastHits = Physics2D.RaycastAll(edgeRayStart, Vector2.down, edgeRayLength, layerMask);
+    Debug.DrawLine(edgeRayStart, edgeRayStart + (Vector3)(Vector2.down * edgeRayLength), Color.yellow);
+
+    if (Keyboard.current != null && Keyboard.current.mKey.isPressed)
+    {
+      Debug.Log(raycastHits);
+    }
+
+    var noHits = raycastHits.Length == 0;
+    var deadly = false;
+    foreach (var hit in raycastHits)
+    {
+      if (hit.collider.CompareTag("Deadly"))
+        deadly = true;
+    }
+
+    // We should turn around if there are no raycast hits,
+    //   or if there is a hit but it's too far down,
+    //   or if there's a hit but it's deadly and we don't walk on deadly
+    if (noHits || deadly && !m_WalksOnDeadly)
+    {
+      m_ShouldTurnAround = true;
+    }
+
+    // foreach (var hit in raycastHits)
+    // {
+    //   if (hit.distance > m_RaycastReferenceHeight)
+    //   {
+        
+    //   }
+    // }
   }
 
 
