@@ -34,6 +34,9 @@ public class TileGrid : MonoBehaviour
   GameObject m_MostRecentlyCreatedTile;
   List<Vector2Int> m_BatchedIndices;
 
+  public event Action<Vector2Int> TileChanged;
+  public event System.Action GridRebuilt;
+
   private void Awake()
   {
     m_Transform = transform;
@@ -144,71 +147,6 @@ public class TileGrid : MonoBehaviour
     return m_Grid.ToDictionary(entry => entry.Key, entry => (Element)entry.Value.Clone());
   }
 
-  // Returns one texture map of all solid and bg tiles
-  // The red channel stores the tile type.
-  // Sloped tiles return 2-5 for their rotation
-  // 0 for empty tile and 1 for solid tile
-  // Green channel stores the path index
-  // Blue channel stores 0 if Solid and 1 is BG
-  public Texture2D GetTileMap()
-  {
-    bool isIncludedTileTypeBG(TileType tileType) => tileType == TileType.BG || tileType == TileType.BG_SLOPE;
-    bool isIncludedTileTypeSolid(TileType tileType) => tileType == TileType.SOLID || tileType == TileType.SLOPE || tileType == TileType.FALSE_SOLID;
-
-    var hasBounds = m_MinBounds.x <= m_MaxBounds.x && m_MinBounds.y <= m_MaxBounds.y;
-    var minX = hasBounds ? (int)m_MinBounds.x : 0;
-    var minY = hasBounds ? (int)m_MinBounds.y : 0;
-    var textureMapWidth = hasBounds ? (int)(m_MaxBounds.x - m_MinBounds.x + 1) : 1;
-    var textureMapHeight = hasBounds ? (int)(m_MaxBounds.y - m_MinBounds.y + 1) : 1;
-
-    var pixels = new Color[textureMapWidth * textureMapHeight];
-    var paths = new List<List<Vector2Int>>();
-    var pathComparer = ListValueComparer<Vector2Int>.Default;
-    var hasTiles = false;
-
-    foreach (var entry in m_Grid)
-    {
-      var element = entry.Value;
-      var isBgTile = isIncludedTileTypeBG(element.m_Type);
-      if (!isBgTile && !isIncludedTileTypeSolid(element.m_Type))
-        continue;
-      hasTiles = true;
-
-      // Check if the path already exists in the list of paths
-      // If it doesn't exist, add it to the list of paths
-      // Paths are grouped by value, including null paths.
-      var pathIndex = paths.FindIndex(path => pathComparer.Equals(path, element.m_Path));
-      if (pathIndex < 0)
-      {
-        pathIndex = paths.Count;
-        paths.Add(element.m_Path);
-      }
-
-      var value = (element.m_Type == TileType.BG_SLOPE || element.m_Type == TileType.SLOPE) ? 2 + (int)element.m_Direction : 1;
-      var x = element.m_GridIndex.x - minX;
-      var y = element.m_GridIndex.y - minY;
-      pixels[y * textureMapWidth + x] = new Color(value, pathIndex, Convert.ToInt32(isBgTile), 1);
-    }
-
-    if (!hasTiles)
-      return null;
-
-    var textureMap = CreateEmptyTileMap(textureMapWidth, textureMapHeight);
-    textureMap.SetPixelData(pixels, 0);
-    textureMap.Apply();
-    return textureMap;
-  }
-
-  static Texture2D CreateEmptyTileMap(int width, int height)
-  {
-    var textureMap = new Texture2D(width, height, TextureFormat.RGBAFloat, false)
-    {
-      filterMode = FilterMode.Point,
-      wrapMode = TextureWrapMode.Clamp,
-    };
-    return textureMap;
-  }
-
   public void LoadFromDictonary(Dictionary<Vector2Int, Element> grid)
   {
     var startTime = DateTime.Now;
@@ -243,6 +181,7 @@ public class TileGrid : MonoBehaviour
     m_MostRecentlyCreatedTile = null;
 
     RecomputeBounds();
+    GridRebuilt?.Invoke();
 
     PrintLoadErrors(failures, successes, startTime);
   }
@@ -312,6 +251,7 @@ public class TileGrid : MonoBehaviour
 
     if (recomputeBounds)
       RecomputeBounds();
+    GridRebuilt?.Invoke();
   }
 
 
@@ -325,6 +265,7 @@ public class TileGrid : MonoBehaviour
     m_Grid.Clear();
 
     RecomputeBounds();
+    GridRebuilt?.Invoke();
 
     OperationSystem.ClearOperations();
   }
@@ -392,7 +333,7 @@ public class TileGrid : MonoBehaviour
 
       // newElement is null
       OperationSystem.AddDelta(oldElement, null);
-      EraseTile(gridIndex);
+      EraseTileHelper(gridIndex, oldElement.m_GameObject);
 
       if (recomputeBounds)
         RecomputeBoundsGivenRemovalAtIndex(gridIndex);
@@ -416,7 +357,7 @@ public class TileGrid : MonoBehaviour
       {
         // replacing an existing tile
         var oldState = oldElement.ToState();
-        EraseTile(gridIndex);
+        EraseTileHelper(gridIndex, oldElement.m_GameObject);
         var newElement = CreateTile(gridIndex, state, cloning);
         var newState = newElement.ToState();
         var tile = newElement.m_GameObject;
@@ -429,6 +370,7 @@ public class TileGrid : MonoBehaviour
       }
     }
     GlobalData.DispatchTileGridChanged();
+    TileChanged?.Invoke(gridIndex);
   }
 
 
@@ -575,7 +517,7 @@ public class TileGrid : MonoBehaviour
     if (state.Type == TileType.EMPTY)
     {
       if (oldElement.m_Type != TileType.EMPTY)
-        EraseTile(index);
+        EraseTileHelper(index, oldElement.m_GameObject);
       else
       {
         // TODO: maybe care about this?
@@ -584,16 +526,18 @@ public class TileGrid : MonoBehaviour
     else
     {
       if (oldElement.m_Type != TileType.EMPTY)
-        EraseTile(index);
+        EraseTileHelper(index, oldElement.m_GameObject);
 
       CreateTile(index, state, cloning: true);
     }
+    TileChanged?.Invoke(index);
   }
 
 
   public void EraseTile(ToolEvent te, Element oldTile)
   {
     EraseTileHelper(te.GridIndex, oldTile.m_GameObject);
+    TileChanged?.Invoke(te.GridIndex);
   }
 
   /**
@@ -606,6 +550,7 @@ public class TileGrid : MonoBehaviour
   {
     var oldElement = Get(index);
     EraseTileHelper(index, oldElement.m_GameObject);
+    TileChanged?.Invoke(index);
   }
 
 
