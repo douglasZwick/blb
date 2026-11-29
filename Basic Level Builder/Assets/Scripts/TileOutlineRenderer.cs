@@ -23,6 +23,7 @@ public class TileOutlineRenderer : MonoBehaviour
   readonly Dictionary<SpriteRenderer, Material> m_OriginalMaterials = new();
   readonly Dictionary<SpriteRenderer, MaterialPropertyBlock> m_OriginalPropertyBlocks = new();
   readonly Dictionary<SpriteRenderer, Vector2> m_GridPositions = new();
+  readonly HashSet<SpriteRenderer> m_MovingRenderers = new();
   MaterialPropertyBlock m_PropertyBlock;
   bool m_IsTileGridDirty = false;
 
@@ -55,12 +56,14 @@ public class TileOutlineRenderer : MonoBehaviour
   void OnEnable()
   {
     GlobalData.TileGridChanged += OnTileGridChanged;
+    GlobalData.PlayModeToggled += OnPlayModeToggled;
     OnTileGridChanged();
   }
 
   void OnDisable()
   {
     GlobalData.TileGridChanged -= OnTileGridChanged;
+    GlobalData.PlayModeToggled -= OnPlayModeToggled;
     foreach (var entry in m_OriginalMaterials)
     {
       if (entry.Key != null && entry.Key.sharedMaterial == m_Material)
@@ -71,6 +74,21 @@ public class TileOutlineRenderer : MonoBehaviour
     m_OriginalMaterials.Clear();
     m_OriginalPropertyBlocks.Clear();
     m_GridPositions.Clear();
+    m_MovingRenderers.Clear();
+  }
+
+  void OnPlayModeToggled(bool isInPlayMode)
+  {
+    if (isInPlayMode)
+      return;
+
+    foreach (var spriteRenderer in m_MovingRenderers)
+    {
+      spriteRenderer.GetPropertyBlock(m_PropertyBlock);
+      m_PropertyBlock.SetVector(s_TileWorldPositionOffsetId, Vector4.zero);
+      spriteRenderer.SetPropertyBlock(m_PropertyBlock);
+    }
+
   }
 
   void OnDestroy()
@@ -86,21 +104,30 @@ public class TileOutlineRenderer : MonoBehaviour
       ComputeTileMapTexture();
       m_IsTileGridDirty = false;
     }
-    
-    foreach (var entry in m_GridPositions)
-    {
-      var spriteRenderer = entry.Key;
-      if (spriteRenderer == null)
-        continue;
 
-      spriteRenderer.GetPropertyBlock(m_PropertyBlock);
-      var currentPosition = spriteRenderer.transform.position;
-      var gridPosition = entry.Value;
-      m_PropertyBlock.SetVector(s_TileWorldPositionOffsetId, new Vector2(
-        gridPosition.x - currentPosition.x,
-        gridPosition.y - currentPosition.y));
-      spriteRenderer.SetPropertyBlock(m_PropertyBlock);
+    if (GlobalData.IsInPlayMode())
+    {
+      foreach (var spriteRenderer in m_MovingRenderers)
+      {
+        if (m_GridPositions.TryGetValue(spriteRenderer, out var gridPosition))
+          UpdateRendererOffset(spriteRenderer, gridPosition);
+      }
     }
+  }
+
+  void UpdateRendererOffset(SpriteRenderer spriteRenderer, Vector2 gridPosition)
+  {
+    if (spriteRenderer == null)
+      return;
+
+    var currentPosition = spriteRenderer.transform.position;
+    var offset = new Vector2(
+      gridPosition.x - currentPosition.x,
+      gridPosition.y - currentPosition.y);
+
+    spriteRenderer.GetPropertyBlock(m_PropertyBlock);
+    m_PropertyBlock.SetVector(s_TileWorldPositionOffsetId, offset);
+    spriteRenderer.SetPropertyBlock(m_PropertyBlock);
   }
 
   void ComputeTileMapTexture()
@@ -118,6 +145,7 @@ public class TileOutlineRenderer : MonoBehaviour
     m_Material.SetVector(s_TileGridStartPositionId, startPosition);
 
     var activeRenderers = new HashSet<SpriteRenderer>();
+    m_MovingRenderers.Clear();
     foreach (var element in m_TileGrid.GetElements())
     {
       if (!IsOutlinableTile(element.m_Type) || element.m_GameObject == null)
@@ -135,6 +163,8 @@ public class TileOutlineRenderer : MonoBehaviour
         m_OriginalPropertyBlocks.Add(spriteRenderer, originalPropertyBlock);
       }
       m_GridPositions[spriteRenderer] = element.m_GridIndex;
+      if (element.m_Path != null && element.m_Path.Count > 0)
+        m_MovingRenderers.Add(spriteRenderer);
       spriteRenderer.sharedMaterial = m_Material;
     }
 
@@ -155,6 +185,7 @@ public class TileOutlineRenderer : MonoBehaviour
       m_OriginalMaterials.Remove(renderer);
       m_OriginalPropertyBlocks.Remove(renderer);
       m_GridPositions.Remove(renderer);
+      m_MovingRenderers.Remove(renderer);
     }
   }
 
