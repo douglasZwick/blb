@@ -2,6 +2,7 @@
 using UnityEngine;
 using NewestFileData;
 using UnityEngine.InputSystem;
+using System.Linq;
 
 [RequireComponent(typeof(PlatformerMover))]
 [RequireComponent(typeof(TileDirection))]
@@ -164,92 +165,66 @@ public class GoonController : MonoBehaviour
     //   - there is a hit in range, but the slope faces the wrong way
 
     // If there are no front hits, we're at an edge
-    if (frontHit == null) return;
-
-    // It should not be possible for there to be no back hits. (EDIT: derp never mind)
-    //   If that is the case, log a warning and move on.
-    if (backHit == null)
-      Debug.LogWarning($"No front or back floor tiles detected by {name}");
+    if (frontHit.collider == null)
+      return;
 
     // If we hit a deadly surface AND we don't walk on deadly, we're at an edge
-    if (!m_WalksOnDeadly && frontHit.Value.collider.CompareTag("Deadly")) return;
-    
-    var frontDistance = frontHit.Value.distance;
-
-    // If the front distance is greater than the distance from the raycast source to the bottom
-    //   of this character plus one, then it's too far away, and we're at an edge
-    if (frontDistance > m_RaycastReferenceDistance + 1) return;
+    if (!m_WalksOnDeadly && frontHit.collider.CompareTag("Deadly")) return;
 
     var facing = m_FacingDirection == Direction.RIGHT ? 1.0 : -1.0;
     // "Normal dot facing" is a slope's alignment with our facing direction.
     //   If it's positive, then the normal is aligned (i.e. it's sloping down away from us)
     //   If it's negative, then the normal is unaligned (i.e. it's sloping up away from us)
     //   (If it's zero, then there's no slope at all)
-    var frontNormalDotFacing = frontHit.Value.normal.x * facing;
+    var frontNormalDotFacing = frontHit.normal.x * facing;
 
-    // If the front distance is greater than the reference distance, then it's in the far range
-    //   (because we already returned early in cases where it's beyond that).
-    // If the front hit is in the far range and it's an upward slope, then we're at an edge
-    if (frontDistance > m_RaycastReferenceDistance && frontNormalDotFacing < 0) return;
-
-    // SLOPES
-
-    var backNormalDotFacing = backHit.Value.normal.x * facing;
-
-    // If the back tile is a downward slope, then we have some further checks to do.
-    //   If the front tile is at the same Y position as the back tile, and
-    //   the front has a nonnegative normal dot facing, then this is an edge.
-
-    var frontPosY = frontHit.Value.transform.position.y;
-    var backPosY = backHit.Value.transform.position.y;
-
-    if (backNormalDotFacing < 0)
-    {
-      if (Mathf.Abs(frontPosY - backPosY) < 0.1f && frontNormalDotFacing >= 0) return;
-    }
+    // If we are on a solid block (By checking the distance our back ray gets if it is close enoough to not be a slope),
+    // and the slope next to us is facing the wrong way, we're at an edge
+    // But if the slope is in front, and not below in front us, it is not an edge
+    if (backHit.collider && backHit.distance < m_RaycastReferenceDistance && frontNormalDotFacing < 0
+      && frontHit.distance >= m_RaycastReferenceDistance)
+      return;
 
     // Finally, at this point, we know we're not at an edge, so we clear the flag
     m_AtEdge = false;
   }
 
 
-  (RaycastHit2D?, RaycastHit2D?) GetFloorHits()
+  (RaycastHit2D, RaycastHit2D) GetFloorHits()
   {
     // How long the edge detection segment should be. We make it long enough to reach the furthest
     //   necessary thing, then we do some distance-based filtering a bit later. It may be a
     //   possible micro-optimization to shrink the segment up front so that things are filtered
     //   from the start
-    var segmentLength = 2.0f;
+    float segmentLength = 1.5f;
 
-    var frontSegmentLocalX = 0.5f - m_EdgeThreshold;
+    float frontSegmentLocalX = 0.5f - m_EdgeThreshold;
     if (m_FacingDirection == Direction.LEFT)
       frontSegmentLocalX = -frontSegmentLocalX;
 
-    var backSegmentLocalX = -frontSegmentLocalX;
-    var right = m_Transform.right;
+    float backSegmentLocalX = -frontSegmentLocalX;
+    Vector3 right = m_Transform.right;
 
-    var frontSegmentLocal = right * frontSegmentLocalX;
-    var backSegmentLocal = right * backSegmentLocalX;
+    Vector3 frontSegmentLocal = right * frontSegmentLocalX;
+    Vector3 backSegmentLocal = right * backSegmentLocalX;
 
-    var frontSegmentStart = m_Transform.TransformPoint(frontSegmentLocal);
-    var backSegmentStart = m_Transform.TransformPoint(backSegmentLocal);
-    var layerMask = m_RaycastLayerMask;
-    var direction = -m_Transform.up;
-    var frontHits = Physics2D.RaycastAll(frontSegmentStart, direction, segmentLength, layerMask);
-    var backHits = Physics2D.RaycastAll(backSegmentStart, direction, segmentLength, layerMask);
+    Vector3 frontSegmentStart = m_Transform.TransformPoint(frontSegmentLocal);
+    Vector3 backSegmentStart = m_Transform.TransformPoint(backSegmentLocal);
+    LayerMask layerMask = m_RaycastLayerMask;
+    Vector3 direction = -m_Transform.up;
+    RaycastHit2D[] frontHits = Physics2D.RaycastAll(frontSegmentStart, direction, segmentLength, layerMask);
+    RaycastHit2D[] backHits = Physics2D.RaycastAll(backSegmentStart, direction, segmentLength, layerMask);
 
     if (s_DebugDrawEdgeDetectionRays)
     {
-      var frontSegmentEnd = frontSegmentStart + direction * segmentLength;
-      var backSegmentEnd = backSegmentStart + direction * segmentLength;
+      Vector3 frontSegmentEnd = frontSegmentStart + direction * segmentLength;
+      Vector3 backSegmentEnd = backSegmentStart + direction * segmentLength;
       Debug.DrawLine(frontSegmentStart, frontSegmentEnd, Color.yellow);
       Debug.DrawLine(backSegmentStart, backSegmentEnd, Color.lightBlue);
     }
 
-    var frontHit = frontHits.Length > 0 ? frontHits[0] : (RaycastHit2D?)null;
-    var backHit = backHits.Length > 0 ? backHits[0] : (RaycastHit2D?)null;
-
-    return (frontHit, backHit);
+    // Returns the closest hit from each raycast, or (if no hits) a default RaycastHit2D struct where .collider is null
+    return (frontHits.FirstOrDefault(), backHits.FirstOrDefault());
   }
 
 
