@@ -1,7 +1,6 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
 using NewestFileData;
-using UnityEngine.InputSystem;
 using System.Linq;
 
 [RequireComponent(typeof(PlatformerMover))]
