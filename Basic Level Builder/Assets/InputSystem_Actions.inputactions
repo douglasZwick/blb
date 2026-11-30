@@ -369,7 +369,7 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false,
-                    "priority": 5
+                    "priority": 6
                 },
                 {
                     "name": "Reset Camera",
