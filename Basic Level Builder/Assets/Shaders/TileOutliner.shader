@@ -302,8 +302,9 @@ Shader "BLB/TileOutliner"
                 float d = sdAtWorldPosition(i.worldPosition, outlineAlpha);
                 // alpha cut all the positive values outside of the shape but gradient blend 0.01 units outside of the shape till the proper edge
                 float alpha = smoothstep(-0.01, 0.00, -d);
-                // Cut out the inside of the shape to only get a 0.05 pixel thickness inside
-                alpha = min(alpha, smoothstep(-0.11, -0.06, d));
+                // Scale the inner fade to at least one screen pixel so thin outlines remain visible when zoomed out.
+                float innerFadeWidth = max(0.05, fwidth(d));
+                alpha = min(alpha, smoothstep(-0.06 - innerFadeWidth, -0.06, d));
                 float value = smoothstep(-0.01, 0.05, -d) + 0.7;
                 fixed4 outline = fixed4(value, value, value, min(alpha, outlineAlpha));
                 fixed4 sprite = sampleSprite(i.uv) * i.color * _Color;
