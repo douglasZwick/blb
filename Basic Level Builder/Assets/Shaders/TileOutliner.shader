@@ -312,12 +312,6 @@ Shader "BLB/TileOutliner"
                 result.a = outline.a + sprite.a * (1.0 - outline.a);
                 result.rgb = (outline.rgb * outline.a + sprite.rgb * sprite.a * (1.0 - outline.a)) / max(result.a, 1e-5);
                 return result;
-
-                // float3 col = (d>0.0) ? float3(0.9,0.6,0.3) : float3(0.65,0.85,1.0);
-	            // col *= 1.0 - exp2(-20.0*abs(d));
-	            // col *= 0.8 + 0.2*cos(120.0*abs(d));
-	            // col = lerp(col, float3(1.0,1.0,1.0), 1.0-smoothstep(0.0,0.01,abs(d)));
-                // return fixed4(col, 1.0);
             }
             ENDCG
         }

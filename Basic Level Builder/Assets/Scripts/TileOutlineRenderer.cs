@@ -133,7 +133,7 @@ public class TileOutlineRenderer : MonoBehaviour
   void ComputeTileMapTexture()
   {
     Destroy(m_TileMapTexture);
-    m_TileMapTexture = m_TileGrid.GetTileMap();
+    m_TileMapTexture = m_TileGrid.GetTileMapTexture();
 
     var minBounds = m_TileGrid.m_MinBounds;
     var maxBounds = m_TileGrid.m_MaxBounds;

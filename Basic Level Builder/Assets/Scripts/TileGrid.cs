@@ -150,7 +150,7 @@ public class TileGrid : MonoBehaviour
   // 0 for empty tile and 1 for solid tile
   // Green channel stores the path index
   // Blue channel stores 0 if Solid and 1 is BG
-  public Texture2D GetTileMap()
+  public Texture2D GetTileMapTexture()
   {
     bool isIncludedTileTypeBG(TileType tileType) => tileType == TileType.BG || tileType == TileType.BG_SLOPE;
     bool isIncludedTileTypeSolid(TileType tileType) => tileType == TileType.SOLID || tileType == TileType.SLOPE || tileType == TileType.FALSE_SOLID;
