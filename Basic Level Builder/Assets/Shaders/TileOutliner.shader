@@ -1,5 +1,7 @@
 Shader "BLB/TileOutliner"
 {
+    // Applies a one-cell-aware outline to sprites. The tile grid texture supplies
+    // geometry and type data; neighbouring cells extend or trim polygon edges.
     Properties
     {
         [PerRendererData] _MainTex("Sprite Texture", 2D) = "white" {}
@@ -52,6 +54,7 @@ Shader "BLB/TileOutliner"
             sampler2D _MainTex;
             sampler2D _AlphaTex;
             fixed4 _Color;
+            // Tile data channels: R is shape type, G is path index, B is solid-vs-background depth.
             sampler2D _TileGridTex;
             float4 _TileGridTex_TexelSize;
             float2 _TileGridStartPosition;
@@ -67,6 +70,9 @@ Shader "BLB/TileOutliner"
                 return o;
             }
 
+            // Signed distance to a polygon whose points are supplied in local cell space.
+            // The sign is negative inside, positive outside, and follows standard polygon winding.
+            // Taken from https://iquilezles.org/articles/distfunctions2d/
             float sdPolygon(float2 v[POLYGON_MAX_POINTS], float2 p, int count)
             {
                 float d = dot(p - v[0], p - v[0]);
@@ -79,6 +85,7 @@ Shader "BLB/TileOutliner"
                     float2 b = w - e * clamp(dot(w, e) / max(dot(e, e), 0.0001), 0.0, 1.0);
                     d = min(d, dot(b, b));
 
+                    // Crossing-test factors determine whether p is inside the polygon.
                     bool3 c = bool3(p.y >= v[i].y, p.y < v[j].y, e.x * w.y > e.y * w.x);
                     if (all(c) || all(!c)) s *= -1.0;
                 }
@@ -86,6 +93,7 @@ Shader "BLB/TileOutliner"
                 return s * sqrt(d);
             }
 
+            // Fetch one tile using centered texel UVs; out-of-grid coordinates are transparent.
             float4 getTile(float2 cellcoord)
             {
                 if (any(cellcoord < 0.0) || any(cellcoord >= _TileGridTex_TexelSize.zw)) {
@@ -102,6 +110,7 @@ Shader "BLB/TileOutliner"
                 return getTile(cellcoord).b < 0.001;
             }
 
+            // If the tiles path is the same as the one passed in.
             bool isTileValidPath(float4 tile, float pathIndex)
             {
                 return FLOAT_EQ(tile.g, pathIndex);
@@ -112,18 +121,21 @@ Shader "BLB/TileOutliner"
                 return FLOAT_EQ(tile.r, typeValue);
             }
 
+            // Append a pair of points for the straight portion or corner of a tile polygon.
             void appendPoly(inout int index, inout float2 polyPoints[POLYGON_MAX_POINTS], float2 a, float2 b)
             {
                 polyPoints[index++] = a;
                 polyPoints[index++] = b;
             }
 
+            // Add a cell corner, extending it only when a compatible adjacent tile shares this outline.
             void appendCorner(float2 cellcoord, float4 currentTile, float2 direction,
                 inout float2 polyPoints[POLYGON_MAX_POINTS], inout int index)
             {
                 const float pathIndex = currentTile.g;
                 const float isCenterBg = currentTile.b;
                 float4 tile = getTile(cellcoord + direction);
+                // Diagonal direction selects the neighboring slope type that can continue this corner.
                 float slopeType = direction.y < 0.0
                     ? (direction.x < 0.0 ? 4.0 : 3.0)
                     : (direction.x > 0.0 ? 2.0 : 5.0);
@@ -150,6 +162,12 @@ Shader "BLB/TileOutliner"
                 return tangent * edgePoint.x - direction * edgePoint.y;
             }
 
+            // Append the two points for one side of the tile polygon.
+            // The edge starts as the bottom edge of the current cell (-0.5, -0.5) to
+            // (0.5, -0.5), then neighbor tile data moves the endpoints inward or outward.
+            // Afterward, rotateEdgePoint transforms this bottom-edge frame into the requested
+            // cardinal direction. Compatible neighbors share the current path and are not
+            // background relative to the current tile, allowing their geometry to continue.
             void appendEdge(float2 cellcoord, float4 currentTile, float2 direction,
                 inout float2 polyPoints[POLYGON_MAX_POINTS], inout int index)
             {
@@ -158,7 +176,7 @@ Shader "BLB/TileOutliner"
                 float4 tile = getTile(cellcoord + direction);
                 float typeValue = tile.r;
 
-                // Map each edge's slope orientation to the bottom-edge orientation.
+                // Rotate the neighboring slope type into the bottom-edge frame before comparing it.
                 if (direction.x > 0.0)
                 {
                     if (isTileValidType(tile, 2.0)) typeValue = 3.0;
@@ -203,6 +221,7 @@ Shader "BLB/TileOutliner"
                     rotateEdgePoint(a, direction), rotateEdgePoint(b, direction));
             }
 
+            // Build the outline polygon for one of the four diagonal slope orientations.
             void getSdfPolygonFromSlope(float4 currentTile, float2 cellcoord, inout float2 polyPoints[POLYGON_MAX_POINTS], inout int index)
             {
                 index = 0;
@@ -236,6 +255,7 @@ Shader "BLB/TileOutliner"
                 }
             }
 
+            // Build the eight-segment outline polygon for a square/solid tile.
             void getSdfPolygonFromSquare(float4 currentTile, float2 cellcoord, inout float2 polyPoints[POLYGON_MAX_POINTS], inout int index)
             {
                 index = 0;
@@ -249,29 +269,30 @@ Shader "BLB/TileOutliner"
                 appendEdge(cellcoord, currentTile, float2(-1.0, 0.0), polyPoints, index);
             }
 
+            // R == 1 selects a square contour; all other non-empty types are slope contours.
             void getSdfPolygon(float4 currentTile, float2 cellcoord, out float2 polyPoints[POLYGON_MAX_POINTS], out int index)
             {
                 index = 0;
                 for (int i = 0; i < POLYGON_MAX_POINTS; i++)
                     polyPoints[i] = float2(0.0, 0.0);
-
-                // If solid tile
+                
                 if (FLOAT_EQ(currentTile.r, 1.0))
                     getSdfPolygonFromSquare(currentTile, cellcoord, polyPoints, index);
                 else
                     getSdfPolygonFromSlope(currentTile, cellcoord, polyPoints, index);
             }
 
+            // Convert a world-space pixel position into tile data and a local signed distance.
             float sdAtWorldPosition(float2 worldPosition, out float outlineAlpha)
             {
                 float2 gridPosition = worldPosition + 0.5 - _TileGridStartPosition;
                 float2 cellCoord = floor(gridPosition);
-                // Get the position of this pixel in the cell since the sdfs are defined in the range [-0.5, 0.5] for each cell
+                // SDF points are in cell-local range [-0.5, 0.5].
                 float2 gridCellUv = gridPosition - cellCoord - 0.5;
 
                 float4 currentTile = getTile(cellCoord);
                 
-                // If there is no tile here, return a large distance so we don't draw anything
+                // R <= 0.01 means there is no drawable shape in this cell.
                 if (currentTile.r <= 0.01)
                 {
                     outlineAlpha = 0.0;
@@ -287,29 +308,28 @@ Shader "BLB/TileOutliner"
                 return sdPolygon(polyPoints, gridCellUv, pointCount);
             }
 
-            fixed4 sampleSprite(float2 uv)
-            {
-                fixed4 sprite = tex2D(_MainTex, uv);
-                #if ETC1_EXTERNAL_ALPHA
-                sprite.a = tex2D(_AlphaTex, uv).r;
-                #endif
-                return sprite;
-            }
-
             fixed4 frag (v2f i) : SV_Target
             {
                 float outlineAlpha = 1;
                 float d = sdAtWorldPosition(i.worldPosition, outlineAlpha);
-                // alpha cut all the positive values outside of the shape but gradient blend 0.01 units outside of the shape till the proper edge
+                // Fade the outside softly while still clipping fully beyond the 0.01-unit edge region.
                 float alpha = smoothstep(-0.01, 0.00, -d);
                 // Scale the inner fade to at least one screen pixel so thin outlines remain visible when zoomed out.
                 float innerFadeWidth = max(0.05, fwidth(d));
                 alpha = min(alpha, smoothstep(-0.06 - innerFadeWidth, -0.06, d));
+                // Brighten the region nearest the contour, while retaining a subtle fill.
                 float value = smoothstep(-0.01, 0.05, -d) + 0.7;
                 fixed4 outline = fixed4(value, value, value, min(alpha, outlineAlpha));
-                fixed4 sprite = sampleSprite(i.uv) * i.color * _Color;
+                // Get the sprite plus its tint and vertex color
+                fixed4 sprite = tex2D(_MainTex, i.uv) * i.color * _Color;
                 fixed4 result;
                 result.a = outline.a + sprite.a * (1.0 - outline.a);
+                // Combine premultiplied colors using source-over compositing: the outline
+                // contributes outline.rgb * outline.a, while the sprite contributes only
+                // through the fraction not covered by the outline, sprite.a * (1 - outline.a).
+                // Because both premultiplied contributions are being added, divide by the
+                // resulting alpha to store normalized RGB. The small maximum keeps this
+                // safe for fully transparent pixels where both source alphas are zero.
                 result.rgb = (outline.rgb * outline.a + sprite.rgb * sprite.a * (1.0 - outline.a)) / max(result.a, 1e-5);
                 return result;
             }
