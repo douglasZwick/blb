@@ -1,10 +1,9 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.InputSystem;
+using NewestFileData;
 
 [RequireComponent(typeof(PlatformerMover))]
-[RequireComponent(typeof(TileDirection))]
 public class PlatformerController : MonoBehaviour
 {
   [System.Serializable]
@@ -17,18 +16,17 @@ public class PlatformerController : MonoBehaviour
   public Events m_Events;
 
   PlatformerMover m_Mover;
-  TileDirection m_TileDirection;
   bool m_CanMove = true;
   bool m_CanJump = true;
   float m_InputAxis = 0;
   bool m_JumpRequested = false;
   Direction m_FacingDirection = Direction.RIGHT;
 
+  const float c_MovementSpeed = 3;
 
   private void Awake()
   {
     m_Mover = GetComponent<PlatformerMover>();
-    m_TileDirection = GetComponent<TileDirection>();
   }
 
 
@@ -42,8 +40,13 @@ public class PlatformerController : MonoBehaviour
 
   void GatherInput()
   {
-    m_InputAxis = Input.GetAxis("Horizontal");
-    m_JumpRequested = Input.GetButtonDown("Jump");
+    float horizontalInput = InputSystem.actions["Move"].ReadValue<Vector2>().x;
+    if (Mathf.Sign(horizontalInput) == Mathf.Sign(m_InputAxis) || Mathf.Approximately(m_InputAxis, 0) || Mathf.Approximately(horizontalInput, 0))
+      m_InputAxis = Mathf.MoveTowards(m_InputAxis, horizontalInput, c_MovementSpeed * Time.deltaTime);
+    else
+      m_InputAxis = 0;
+
+    m_JumpRequested = InputSystem.actions["Jump"].triggered;
   }
 
 
@@ -60,7 +63,7 @@ public class PlatformerController : MonoBehaviour
 
   void HandleFacing()
   {
-    if      (m_InputAxis < 0 && m_FacingDirection != Direction.LEFT)
+    if (m_InputAxis < 0 && m_FacingDirection != Direction.LEFT)
       FaceLeft();
     else if (m_InputAxis > 0 && m_FacingDirection != Direction.RIGHT)
       FaceRight();
@@ -79,19 +82,15 @@ public class PlatformerController : MonoBehaviour
 
   void FaceLeft()
   {
-    m_FacingDirection = Direction.LEFT;
-
     m_Events.FacedLeft.Invoke(new FacingEventData());
-    m_TileDirection.Set(m_FacingDirection);
+    m_FacingDirection = Direction.LEFT;
   }
 
 
-  void FaceRight(bool snap = false)
+  void FaceRight()
   {
-    m_FacingDirection = Direction.RIGHT;
-
     m_Events.FacedRight.Invoke(new FacingEventData());
-    m_TileDirection.Set(m_FacingDirection);
+    m_FacingDirection = Direction.RIGHT;
   }
 
 
@@ -110,6 +109,9 @@ public class PlatformerController : MonoBehaviour
 
   public void OnHeroReturned(HealthEventData eventData)
   {
+    if (TryGetComponent(out TileDirection tileDirection))
+      tileDirection.Initialize(tileDirection.Get());
+
     m_CanMove = true;
     m_CanJump = true;
   }

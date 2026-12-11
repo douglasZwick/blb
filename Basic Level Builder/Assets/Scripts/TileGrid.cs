@@ -9,155 +9,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using NewestFileData;
 
 public class TileGrid : MonoBehaviour
 {
-  public class Element : ICloneable
-  {
-    public Vector2Int m_GridIndex;
-    public TileType m_Type;
-    public TileColor m_TileColor;
-    public Direction m_Direction;
-    public GameObject m_GameObject;
-    public List<Vector2Int> m_Path;
-
-
-    public Element() { }
-
-    public Element(Vector2Int gridIndex, TileState state, GameObject gameObject)
-    {
-      m_GridIndex = gridIndex;
-      m_Type = state.Type;
-      m_TileColor = state.Color;
-      m_Direction = state.Direction;
-      m_Path = state.Path;
-      m_GameObject = gameObject;
-
-      if (gameObject.TryGetComponent<ColorCode>(out var colorCode))
-        colorCode.m_Element = this;
-
-      if (gameObject.TryGetComponent<TileDirection>(out var tileDirection))
-        tileDirection.m_Element = this;
-    }
-
-    public void WriteBinary(System.IO.BinaryWriter writer)
-    {
-      writer.Write((short)m_GridIndex.x);
-      writer.Write((short)m_GridIndex.y);
-      writer.Write((byte)m_Type);
-      // Write both enums as haf a byte (nibble)
-      writer.Write((byte)(((byte)m_TileColor << 4) | (byte)m_Direction));
-
-      // Make sure the path exists before trying to write it
-      if (m_Path != null) {
-        writer.Write((ushort)m_Path.Count);
-        foreach (Vector2Int pos in m_Path)
-        {
-          writer.Write((short)pos.x);
-          writer.Write((short)pos.y);
-        }
-      }
-      else
-      {
-        writer.Write((ushort)0);
-      }
-    }
-
-    public static Element ReadBinary(System.IO.BinaryReader reader)
-    {
-      Element element = new();
-
-      element.m_GridIndex = new(reader.ReadInt16(), reader.ReadInt16());
-      element.m_Type = (TileType)reader.ReadByte();
-
-      byte combinedEnum = reader.ReadByte();
-      element.m_TileColor = (TileColor)((combinedEnum >> 4) & 0x0F);
-      element.m_Direction = (Direction)(combinedEnum & 0x0F);
-
-      ushort pathLength = reader.ReadUInt16();
-      element.m_Path = new(pathLength);
-      for (ushort i = 0; i < pathLength; ++i)
-      {
-        element.m_Path.Add(new(reader.ReadInt16(), reader.ReadInt16()));
-      }
-      return element;
-    }
-
-    public bool Equals(Element other)
-    {
-      if (m_GridIndex != other.m_GridIndex)
-        return false;
-      if (m_Type != other.m_Type)
-        return false;
-      if (m_TileColor != other.m_TileColor)
-        return false;
-      if (m_Direction != other.m_Direction)
-        return false;
-      if (!PathsEqual(other))
-        return false;
-      return true;
-    }
-
-    public bool PathsEqual(Element other)
-    {
-      // If both paths don't exist or the paths are equal
-      if ((other.m_Path == null && m_Path == null) ||
-        (other.m_Path != null && m_Path != null && m_Path.SequenceEqual(other.m_Path)))
-      {
-        return true;
-      }
-      return false;
-    }
-
-    public void SetState(TileState state)
-    {
-      m_Type = state.Type;
-      m_TileColor = state.Color;
-      m_Direction = state.Direction;
-      m_Path = state.Path;
-    }
-
-    public TileState ToState()
-    {
-      return new TileState()
-      {
-        Type = m_Type,
-        Color = m_TileColor,
-        Direction = m_Direction,
-        Path = m_Path,
-      };
-    }
-
-
-    public T GetComponent<T>() where T : Component
-    {
-      if (m_GameObject == null)
-        return null;
-
-      return m_GameObject.GetComponent<T>();
-    }
-
-    public object Clone()
-    {
-      return new Element
-      {
-        m_GridIndex = m_GridIndex,
-        m_Type = m_Type,
-        m_TileColor = m_TileColor,
-        m_Direction = m_Direction,
-        m_Path = m_Path != null ? new List<Vector2Int>(m_Path) : null,
-        m_GameObject = null // intentionally not cloned
-      };
-    }
-  }
-
-
   Dictionary<Vector2Int, Element> m_Grid = new();
-  public Transform m_BoundsRoot;
-  public Transform m_MaskTransform;
-  public Transform m_ColoredOutlineTransform;
-  public Transform m_DarkOutlineTransform;
-  public Camera m_EditorCamera;
   public Outliner m_WorldExtentsOutliner;
 
   Transform m_Transform;
@@ -165,9 +21,6 @@ public class TileGrid : MonoBehaviour
   Dictionary<TileType, Transform> m_Roots = new();
 
   TilesPalette m_TilesPalette;
-  SpriteMask m_Mask;
-  SpriteRenderer m_ColoredOutlineRenderer;
-  SpriteRenderer m_DarkOutlineRenderer;
 
   // The Z depth of objects placed in the grid.
   // NOTE: Is there any potential reason for this to be public...?
@@ -188,11 +41,7 @@ public class TileGrid : MonoBehaviour
     m_MinBounds.z = m_GridZ;
     m_MaxBounds.z = m_GridZ;
 
-    m_TilesPalette = FindObjectOfType<TilesPalette>();
-
-    m_Mask = m_MaskTransform.GetComponent<SpriteMask>();
-    m_ColoredOutlineRenderer = m_ColoredOutlineTransform.GetComponent<SpriteRenderer>();
-    m_DarkOutlineRenderer = m_DarkOutlineTransform.GetComponent<SpriteRenderer>();
+    m_TilesPalette = FindAnyObjectByType<TilesPalette>();
   }
 
 
@@ -224,6 +73,11 @@ public class TileGrid : MonoBehaviour
   public bool Check(Vector2Int index)
   {
     return m_Grid.ContainsKey(index);
+  }
+
+  public IEnumerable<Element> GetElements()
+  {
+    return m_Grid.Values;
   }
 
 
@@ -276,6 +130,7 @@ public class TileGrid : MonoBehaviour
       RecomputeBoundsGivenNewIndexHelper(entry.Key);
 
     SetUpOutline();
+    GlobalData.DispatchTileGridChanged();
   }
 
 
@@ -287,6 +142,71 @@ public class TileGrid : MonoBehaviour
   public Dictionary<Vector2Int, Element> GetGridDictionary()
   {
     return m_Grid.ToDictionary(entry => entry.Key, entry => (Element)entry.Value.Clone());
+  }
+
+  // Returns one texture map of all solid and bg tiles
+  // The red channel stores the tile type.
+  // Sloped tiles return 2-5 for their rotation
+  // 0 for empty tile and 1 for solid tile
+  // Green channel stores the path index
+  // Blue channel stores 0 if Solid and 1 is BG
+  public Texture2D GenerateTextureBufferFromGrid()
+  {
+    bool isIncludedTileTypeBG(TileType tileType) => tileType == TileType.BG || tileType == TileType.BG_SLOPE;
+    bool isIncludedTileTypeSolid(TileType tileType) => tileType == TileType.SOLID || tileType == TileType.SLOPE || tileType == TileType.FALSE_SOLID;
+
+    var hasBounds = m_MinBounds.x <= m_MaxBounds.x && m_MinBounds.y <= m_MaxBounds.y;
+    var minX = hasBounds ? (int)m_MinBounds.x : 0;
+    var minY = hasBounds ? (int)m_MinBounds.y : 0;
+    var textureMapWidth = hasBounds ? (int)(m_MaxBounds.x - m_MinBounds.x + 1) : 1;
+    var textureMapHeight = hasBounds ? (int)(m_MaxBounds.y - m_MinBounds.y + 1) : 1;
+
+    var pixels = new Color[textureMapWidth * textureMapHeight];
+    var paths = new List<List<Vector2Int>>();
+    var pathComparer = ListValueComparer<Vector2Int>.Default;
+    var hasTiles = false;
+
+    foreach (var entry in m_Grid)
+    {
+      var element = entry.Value;
+      var isBgTile = isIncludedTileTypeBG(element.m_Type);
+      if (!isBgTile && !isIncludedTileTypeSolid(element.m_Type))
+        continue;
+      hasTiles = true;
+
+      // Check if the path already exists in the list of paths
+      // If it doesn't exist, add it to the list of paths
+      // Paths are grouped by value, including null paths.
+      var pathIndex = paths.FindIndex(path => pathComparer.Equals(path, element.m_Path));
+      if (pathIndex < 0)
+      {
+        pathIndex = paths.Count;
+        paths.Add(element.m_Path);
+      }
+
+      var value = (element.m_Type == TileType.BG_SLOPE || element.m_Type == TileType.SLOPE) ? 2 + (int)element.m_Direction : 1;
+      var x = element.m_GridIndex.x - minX;
+      var y = element.m_GridIndex.y - minY;
+      pixels[y * textureMapWidth + x] = new Color(value, pathIndex, Convert.ToInt32(isBgTile), 1);
+    }
+
+    if (!hasTiles)
+      return null;
+
+    var textureMap = CreateEmptyTileMap(textureMapWidth, textureMapHeight);
+    textureMap.SetPixelData(pixels, 0);
+    textureMap.Apply();
+    return textureMap;
+  }
+
+  static Texture2D CreateEmptyTileMap(int width, int height)
+  {
+    var textureMap = new Texture2D(width, height, TextureFormat.RGBAFloat, false)
+    {
+      filterMode = FilterMode.Point,
+      wrapMode = TextureWrapMode.Clamp,
+    };
+    return textureMap;
   }
 
   public void LoadFromDictonary(Dictionary<Vector2Int, Element> grid)
@@ -423,10 +343,8 @@ public class TileGrid : MonoBehaviour
   public void AddRequest(Vector2Int gridIndex, TileType tileType, bool cloning = true,
     bool checkUniqueness = true, bool recomputeBounds = true)
   {
-    var state = new TileState
-    {
-      Type = tileType
-    };
+    TileState state = GlobalData.GetTileState(GetTileDirectionType(tileType));
+    state.Type = tileType;
 
     AddRequest(gridIndex, state, cloning, checkUniqueness, recomputeBounds);
   }
@@ -510,6 +428,7 @@ public class TileGrid : MonoBehaviour
         // that bounds computation has already accounted for
       }
     }
+    GlobalData.DispatchTileGridChanged();
   }
 
 
@@ -619,7 +538,7 @@ public class TileGrid : MonoBehaviour
 
       if (!newTile.TryGetComponent<Rigidbody2D>(out var rigidbody))
         rigidbody = newTile.AddComponent<Rigidbody2D>();
-      rigidbody.isKinematic = true;
+      rigidbody.bodyType = RigidbodyType2D.Kinematic;
 
       if (newTile.TryGetComponent<Collider2D>(out var collider) && !collider.isTrigger)
       {
@@ -708,8 +627,17 @@ public class TileGrid : MonoBehaviour
 
     return true;
   }
-}
 
+  private DirectionType GetTileDirectionType(TileType type)
+  {
+    GameObject tilePrefab = m_TilesPalette.GetPrefabFromType(type);
+    if (tilePrefab != null && tilePrefab.TryGetComponent(out TileDirection tileDirection))
+    {
+      return tileDirection.m_DirectionType;
+    }
+    return DirectionType.ORTHOGONAL;
+  }
+}
 
 [System.Serializable]
 public struct TileState
@@ -729,19 +657,10 @@ public struct TileState
     if (rhs.Path == null && Path != null || rhs.Path != null && Path == null)
       return false;
 
-    var matchingData = Type == rhs.Type && Color == rhs.Color && Direction == rhs.Direction;
-
-    if (rhs.Path == null && Path == null)
-      return matchingData;
-
-    if (rhs.Path.Count != Path.Count)
+    if (!ListValueComparer<Vector2Int>.Default.Equals(Path, rhs.Path))
       return false;
 
-    for (var i = 0; i < Path.Count; ++i)
-      if (rhs.Path[i] != Path[i])
-        return false;
-
-    return matchingData;
+    return Type == rhs.Type && Color == rhs.Color && Direction == rhs.Direction;
   }
 
   public static bool operator ==(TileState lhs, TileState rhs)

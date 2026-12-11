@@ -1,64 +1,18 @@
 ﻿/***************************************************
 File:           GlobalData.cs
-Authors:        Christopher Onorati
-Last Updated:   6/19/2019
+Authors:        Christopher Onorati, Brenden Epp
+Last Updated:   9/5/2026
 Last Version:   2019.1.4
 
 Description:
   Houses global data useful across many scripts and
   systems.
 
-Copyright 2018-2019, DigiPen Institute of Technology
+Copyright 2018-2026, DigiPen Institute of Technology
 ***************************************************/
 
-public enum TileType
-{
-  EMPTY,
-  SOLID,
-  SLOPE_LEFT,
-  SLOPE_RIGHT,
-  SLOPE_LEFT_INV,
-  SLOPE_RIGHT_INV,
-  START,
-  DEADLY,
-  GOAL,
-  FALSE_SOLID,
-  INVISIBLE_SOLID,
-  CHECKPOINT,
-  TELEPORTER,
-  DOOR,
-  KEY,
-  COIN,
-  SWITCH,
-  BOOSTER,
-  BG,
-  BG_LEFT,
-  BG_RIGHT,
-  BG_LEFT_INV,
-  BG_RIGHT_INV,
-  MOVESTER,
-  GOON,
-}
-
-public enum TileColor
-{
-  RED,
-  ORANGE,
-  YELLOW,
-  GREEN,
-  CYAN,
-  BLUE,
-  PURPLE,
-  MAGENTA,
-}
-
-public enum Direction
-{
-  RIGHT,
-  LEFT,
-  UP,
-  DOWN,
-}
+using System.Collections.Generic;
+using NewestFileData;
 
 /**
 * CLASS NAME  : GlobalData
@@ -67,7 +21,6 @@ public enum Direction
 public static class GlobalData
 {
   // This is an abomination and it should never have existed
-  //public static string s_Version = "0.9.40";
 
   /************************************************************************************/
   /************************************************************************************/
@@ -100,6 +53,7 @@ public static class GlobalData
   public static event ParameterlessEvent EditingEnabled;
   public static event ParameterlessEvent EditingDisabled;
   public static event ParameterlessEvent DoorSectionOpened;
+  public static event ParameterlessEvent TileGridChanged;
 
   public static event PlayModeEvent PreToggleEffects;
   public static event PlayModeEvent PostToggleEffects;
@@ -315,6 +269,11 @@ public static class GlobalData
     EditingDisabled?.Invoke();
   }
 
+  public static void DispatchTileGridChanged()
+  {
+    TileGridChanged?.Invoke();
+  }
+
   public static void DispatchKeyCollected(TileColor keyColor)
   {
     KeyCollected?.Invoke(keyColor);
@@ -342,10 +301,18 @@ public static class GlobalData
   //Currently selected secondary (right mouse) tile.
   static TileType m_SelectedSecondaryTile = TileType.EMPTY;
 
+  // The direction for a tile with only two directions will be in
+  static int m_DuoDirectionRotation = 0;
+
+  static TileState m_TileState = new();
+
   //Events to register tile selection changing.
   public delegate void TileTypeEvent(TileType _tileType);
   public static event TileTypeEvent PrimaryTileChanged;
   public static event TileTypeEvent SecondaryTileChanged;
+
+  public delegate void TileRotationEvent();
+  public static event TileRotationEvent TileRotated;
 
   /**
   * FUNCTION NAME: GetSelectedPrimaryTile
@@ -404,8 +371,126 @@ public static class GlobalData
     //Call the event if anything is attached.
     SecondaryTileChanged?.Invoke(m_SelectedSecondaryTile);
   }
+
+  /**
+  * FUNCTION NAME: GetTileState
+  * DESCRIPTION  : Get the state of the selected tile.
+  * INPUTS       : None
+  * OUTPUTS      : TileState
+  **/
+  public static TileState GetTileState()
+  {
+    return m_TileState;
+  }
+
+  /**
+  * FUNCTION NAME: GetTileState
+  * DESCRIPTION  : Get the state of the selected tile.
+  * INPUTS       : directionType: the type of direction setting the tile has
+  * OUTPUTS      : TileState
+  **/
+  public static TileState GetTileState(DirectionType directionType)
+  {
+    if (directionType == DirectionType.ORTHOGONAL)
+      return GetTileState();
+
+
+    TileState state = m_TileState;
+
+    int dir = m_DuoDirectionRotation * 2;
+    if (directionType == DirectionType.UP_DOWN)
+      ++dir;
+    state.Direction = (Direction)dir;
+
+    return state;
+  }
+
+  /**
+  * FUNCTION NAME: SetSelectedTileRotation
+  * DESCRIPTION  : Set the selected tiles rotation
+  * INPUTS       : _direction - The direction to rotate the tile to.
+  * OUTPUTS      : None
+  **/
+  public static void SetSelectedTileRotation(Direction _direction)
+  {
+    m_TileState.Direction = _direction;
+    // Convert the direction to left or right
+    m_DuoDirectionRotation = ((int)_direction).Mod(2);
+
+    //Call the event if anything is attached.
+    TileRotated?.Invoke();
+  }
+
+  public static void RotateSelectedTileClockwise()
+  {
+    m_TileState.Direction = GetRotatedDirectionByAmount(m_TileState.Direction, 1);
+    m_DuoDirectionRotation = (m_DuoDirectionRotation + 1).Mod(2);
+
+    //Call the event if anything is attached.
+    TileRotated?.Invoke();
+  }
+
+  public static void RotateSelectedTileCounterClockwise()
+  {
+    m_TileState.Direction = GetRotatedDirectionByAmount(m_TileState.Direction, -1);
+    m_DuoDirectionRotation = (m_DuoDirectionRotation - 1).Mod(2);
+
+    //Call the event if anything is attached.
+    TileRotated?.Invoke();
+  }
+
+  static Direction GetRotatedDirectionByAmount(Direction _direction, int amount)
+  {
+    return (Direction)((int)_direction + amount).Mod(4);
+  }
 }
 
+public static class MathExtensions
+{
+  public static int Mod(this int x, int m)
+  {
+    return (x % m + m) % m;
+  }
+}
+
+public class ListValueComparer<T> : IEqualityComparer<List<T>>
+{
+  private ListValueComparer() { }
+
+  public static ListValueComparer<T> Default { get; } = new();
+
+  public bool Equals(List<T> x, List<T> y)
+  {
+    if (ReferenceEquals(x, y)) return true;
+    if (x is null && y is not null && y.Count == 0) return true;
+    if (y is null && x is not null && x.Count == 0) return true;
+    if (x is null || y is null || x.Count != y.Count) return false;
+
+    var comparer = EqualityComparer<T>.Default;
+    for (int i = 0; i < x.Count; i++)
+    {
+      if (!comparer.Equals(x[i], y[i])) return false;
+    }
+    return true;
+  }
+
+  public int GetHashCode(List<T> list)
+  {
+    if (list is null) return 0;
+
+    unchecked
+    {
+      int hash = 17;
+      var comparer = EqualityComparer<T>.Default;
+      for (int i = 0; i < list.Count; i++)
+      {
+        // Multiply by a prime (e.g., 31) to preserve element order
+        hash = hash * 31 + (list[i] == null ? 0 : comparer.GetHashCode(list[i]));
+      }
+      return hash;
+    }
+  }
+}
 
 public class PlayModeEventData
 {

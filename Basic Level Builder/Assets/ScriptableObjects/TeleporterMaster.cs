@@ -1,11 +1,11 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
+using NewestFileData;
 using UnityEngine;
 
 [CreateAssetMenu]
 public class TeleporterMaster : ScriptableObject
 {
-  //[HideInInspector]
+  [System.NonSerialized]
   public List<List<TeleporterTileLogic>> m_Teleporters;
 
   int m_ColorCount;

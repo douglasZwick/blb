@@ -1,7 +1,13 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿/***************************************************
+Authors:        Douglas Zwick, Brenden Epp
+Last Updated:   7/21/2026
+
+Copyright 2018-2026, DigiPen Institute of Technology
+***************************************************/
+
 using UnityEngine;
 using UnityEngine.Events;
+using NewestFileData;
 
 public class TileDirection : MonoBehaviour
 {
@@ -16,24 +22,27 @@ public class TileDirection : MonoBehaviour
   }
 
   public Events m_Events;
-
   [HideInInspector]
-  public Direction m_Direction;
-  [HideInInspector]
-  public TileGrid.Element m_Element;
+  [System.NonSerialized]
+  public Element m_Element;
 
+  private Direction m_Direction;
+  public DirectionType m_DirectionType = DirectionType.ORTHOGONAL;
 
-  public void Initialize(Direction direction)
+  public Direction Get()
   {
-    SetHelper(direction, initialize: true);
+    return m_Direction;
   }
-
 
   public void Set(Direction direction)
   {
     SetHelper(direction, initialize: false);
   }
 
+  public void Initialize(Direction direction)
+  {
+    SetHelper(direction, initialize: true);
+  }
 
   void SetHelper(Direction direction, bool initialize = false)
   {

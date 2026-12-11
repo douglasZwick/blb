@@ -1,7 +1,6 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.Events;
+using NewestFileData;
 
 [RequireComponent(typeof(Camera))]
 public class CameraController : MonoBehaviour
@@ -53,7 +52,7 @@ public class CameraController : MonoBehaviour
   {
     m_Transform = transform;
     m_Camera = GetComponent<Camera>();
-    m_TileGrid = FindObjectOfType<TileGrid>();
+    m_TileGrid = FindAnyObjectByType<TileGrid>();
 
     m_CameraZ = transform.position.z;
     m_Offset = m_RightFacingOffset;
@@ -116,12 +115,12 @@ public class CameraController : MonoBehaviour
   {
     CancelOffsetMove();
 
-    m_Target = FindObjectOfType<CameraTarget>();
+    m_Target = FindAnyObjectByType<CameraTarget>();
 
     if (m_Target != null)
     {
       m_TargetDirection = m_Target.GetComponent<TileDirection>();
-      m_FacingLeft = m_TargetDirection.m_Direction == Direction.LEFT;
+      m_FacingLeft = m_TargetDirection.Get() == Direction.LEFT;
       m_Offset = m_FacingLeft ? m_LeftFacingOffset : m_RightFacingOffset;
 
       var eventData = new CameraControllerEventData()
@@ -136,7 +135,7 @@ public class CameraController : MonoBehaviour
   
   void TrackTarget()
   {
-    var targetIsFacingLeft = m_TargetDirection.m_Direction == Direction.LEFT;
+    var targetIsFacingLeft = m_TargetDirection.Get() == Direction.LEFT;
 
     if      (targetIsFacingLeft && !m_FacingLeft)
       FaceLeft();
@@ -183,7 +182,7 @@ public class CameraController : MonoBehaviour
     if (rb == null)
       return;
 
-    var velocity = rb.velocity;
+    var velocity = rb.linearVelocity;
     var newOffset = velocity * m_OffsetMultiplier;
 
     m_VelocityOffset = Vector3.Lerp(m_VelocityOffset, newOffset, m_VelocityOffsetSnappiness);

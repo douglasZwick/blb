@@ -11,6 +11,7 @@ Copyright 2018-2019, DigiPen Institute of Technology
 ***************************************************/
 
 using System.Collections.Generic; //Lists.
+using NewestFileData;
 using UnityEngine;
 
 public class SelectorTool : BlbTool
@@ -37,7 +38,7 @@ public class SelectorTool : BlbTool
   bool m_bCanPaste = false;
 
   //List of tile elements to cache.
-  List<TileGrid.Element> m_ClipboardElements = new();
+  List<Element> m_ClipboardElements = new();
 
   // THE CURSOR!!!!
   Transform m_Cursor;
@@ -56,9 +57,9 @@ public class SelectorTool : BlbTool
   **/
   void Start()
   {
-    m_TileGrid = FindObjectOfType<TileGrid>();
-    m_TilesPalette = FindObjectOfType<TilesPalette>();
-    m_ToolsPalette = FindObjectOfType<ToolsPalette>();
+    m_TileGrid = FindAnyObjectByType<TileGrid>();
+    m_TilesPalette = FindAnyObjectByType<TilesPalette>();
+    m_ToolsPalette = FindAnyObjectByType<ToolsPalette>();
     m_Cursor = GameObject.FindGameObjectWithTag("Cursor").transform;
 
     m_ToolID = Tools.SELECTOR;

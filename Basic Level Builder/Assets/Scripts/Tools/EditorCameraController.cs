@@ -13,6 +13,7 @@ Copyright 2018-2019, DigiPen Institute of Technology
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 
 /**
 * CLASS NAME  : EditorCameraController
@@ -40,9 +41,6 @@ public class EditorCameraController : MonoBehaviour
   //Camera of this game object.
   Camera m_Camera;
 
-  //Audio source of this game object.
-  AudioSource m_AudioSource;
-
   //Tools palette.
   ToolsPalette m_ToolsPalette;
 
@@ -67,8 +65,7 @@ public class EditorCameraController : MonoBehaviour
   {
     m_Transform = GetComponent<Transform>();
     m_Camera = GetComponent<Camera>();
-    m_AudioSource = GetComponent<AudioSource>();
-    m_ToolsPalette = FindObjectOfType<ToolsPalette>();
+    m_ToolsPalette = FindAnyObjectByType<ToolsPalette>();
 
     m_InitialSize = m_Camera.orthographicSize;
     m_InitialPosition = m_Transform.position;
@@ -172,22 +169,6 @@ public class EditorCameraController : MonoBehaviour
   }
 
 
-  void ResetCamera()
-  {
-    var seq = ActionMaster.Actions.Sequence();
-    var grp = seq.Group();
-    grp.Move(gameObject, m_InitialPosition, m_ResetDuration, new Ease(Ease.Quad.InOut));
-    grp.OrthographicZoom(gameObject, m_InitialSize, m_ResetDuration, new Ease(Ease.Quad.InOut));
-    seq.Call(EndCameraReset, gameObject);
-  }
-
-
-  void EndCameraReset()
-  {
-    m_ZoomInput = 0;
-  }
-
-
   /**
   * FUNCTION NAME: CameraMovement
   * DESCRIPTION  : Manage movement of the camera.
@@ -196,12 +177,7 @@ public class EditorCameraController : MonoBehaviour
   **/
   public void HandleMovement()
   {
-    if (Input.GetButtonDown("ResetCamera"))
-      ResetCamera();
-
-    var input = Vector2.zero;
-    input.x = Input.GetAxis("Horizontal");
-    input.y = Input.GetAxis("Vertical");
+    var input = InputSystem.actions["Move"].ReadValue<Vector2>();
 
     var zeroInput = input.sqrMagnitude == 0;
 
@@ -229,15 +205,15 @@ public class EditorCameraController : MonoBehaviour
     ToolEvent te = new ToolEvent();
 
     //Button setting.
-    if (Input.GetMouseButton((int)PointerEventData.InputButton.Left))
+    if (Mouse.current != null && Mouse.current.leftButton.isPressed)
       te.Button = PointerEventData.InputButton.Left;
-    else if (Input.GetMouseButton((int)PointerEventData.InputButton.Right))
+    else if (Mouse.current != null && Mouse.current.rightButton.isPressed)
       te.Button = PointerEventData.InputButton.Right;
     else
       return;
 
-    te.EventScreenPosition = Input.mousePosition;
-    Vector3 eventScreenPositionVector3 = new Vector3(Input.mousePosition.x, Input.mousePosition.y, 0);
+    te.EventScreenPosition = Mouse.current.position.ReadValue();
+    Vector3 eventScreenPositionVector3 = new Vector3(te.EventScreenPosition.x, te.EventScreenPosition.y, 0);
     te.EventWorldPosition = m_Camera.ScreenToWorldPoint(eventScreenPositionVector3);
     int xInt = Mathf.RoundToInt(te.EventWorldPosition.x);
     int yInt = Mathf.RoundToInt(te.EventWorldPosition.y);
@@ -248,5 +224,21 @@ public class EditorCameraController : MonoBehaviour
       m_ToolsPalette.UpdateLeftDrag(te);
     else if (te.Button == PointerEventData.InputButton.Right)
       m_ToolsPalette.UpdateRightDrag(te);
+  }
+
+
+  public void ResetCamera()
+  {
+    var seq = ActionMaster.Actions.Sequence();
+    var grp = seq.Group();
+    grp.Move(gameObject, m_InitialPosition, m_ResetDuration, new Ease(Ease.Quad.InOut));
+    grp.OrthographicZoom(gameObject, m_InitialSize, m_ResetDuration, new Ease(Ease.Quad.InOut));
+    seq.Call(EndCameraReset, gameObject);
+  }
+
+
+  void EndCameraReset()
+  {
+    m_ZoomInput = 0;
   }
 }

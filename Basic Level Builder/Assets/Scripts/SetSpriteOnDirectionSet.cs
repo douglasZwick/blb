@@ -1,18 +1,25 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System;
 using UnityEngine;
+using NewestFileData;
+
+[Serializable]
+public class RotationSprites
+{
+  public Sprite m_RightSprite;
+  public Sprite m_UpSprite;
+  public Sprite m_LeftSprite;
+  public Sprite m_DownSprite;
+}
 
 [RequireComponent(typeof(TileDirection))]
 public class SetSpriteOnDirectionSet : MonoBehaviour
 {
   public SpriteRenderer m_SpriteRenderer;
-  public Sprite m_RightSprite;
-  public Sprite m_UpSprite;
-  public Sprite m_LeftSprite;
-  public Sprite m_DownSprite;
+  [SerializeField]
+  private RotationSprites m_SpriteRotations;
+  
 
   TileDirection m_TileDirection;
-
 
   private void Awake()
   {
@@ -24,28 +31,23 @@ public class SetSpriteOnDirectionSet : MonoBehaviour
 
   void OnDirectionSet(Direction direction)
   {
-    Sprite sprite;
+    m_SpriteRenderer.sprite = GetSpriteFromDirection(direction, m_SpriteRotations);
+  }
 
-    switch (direction)
+  public static Sprite GetSpriteFromDirection(Direction direction, RotationSprites rotSprites)
+  {
+    Sprite[] sprites = { rotSprites.m_RightSprite, rotSprites.m_DownSprite, rotSprites.m_LeftSprite, rotSprites.m_UpSprite };
+    for (int i = 0; i < sprites.Length; i++)
     {
-      default:  // Direction.RIGHT
-        sprite = m_RightSprite;
-        break;
+      int index = ((int)direction + i) % sprites.Length;
 
-      case Direction.UP:
-        sprite = m_UpSprite;
-        break;
-
-      case Direction.LEFT:
-        sprite = m_LeftSprite;
-        break;
-
-      case Direction.DOWN:
-        sprite = m_DownSprite;
-        break;
+      if (sprites[index] != null)
+      {
+        return sprites[index];
+      }
     }
 
-    m_SpriteRenderer.sprite = sprite;
+    return null;
   }
 
 

@@ -11,13 +11,12 @@ Copyright 2018-2019, DigiPen Institute of Technology
 ***************************************************/
 
 using UnityEngine;
+using UnityEngine.InputSystem;
+using NewestFileData;
 
 public class ColorCodePickerDialog : ModalDialog
 {
   public float m_OpenDuration = 0.25f;
-
-  //ColorCode m_ColorCode;
-  //TileGrid.Element m_Element;
 
   //Flag to check if input is accepted for the wheel.
   bool m_AcceptingInput = false;
@@ -35,21 +34,25 @@ public class ColorCodePickerDialog : ModalDialog
 
   void HandleKeyboardInput()
   {
-    if      (Input.GetKeyDown(KeyCode.A))
+    var keyboard = Keyboard.current;
+    if (keyboard == null)
+      return;
+
+    if      (keyboard.aKey.wasPressedThisFrame)
       SetAndClose(ColorCode.KeyCodes[KeyCode.A]);
-    else if (Input.GetKeyDown(KeyCode.B))
+    else if (keyboard.bKey.wasPressedThisFrame)
       SetAndClose(ColorCode.KeyCodes[KeyCode.B]);
-    else if (Input.GetKeyDown(KeyCode.C))
+    else if (keyboard.cKey.wasPressedThisFrame)
       SetAndClose(ColorCode.KeyCodes[KeyCode.C]);
-    else if (Input.GetKeyDown(KeyCode.D))
+    else if (keyboard.dKey.wasPressedThisFrame)
       SetAndClose(ColorCode.KeyCodes[KeyCode.D]);
-    else if (Input.GetKeyDown(KeyCode.E))
+    else if (keyboard.eKey.wasPressedThisFrame)
       SetAndClose(ColorCode.KeyCodes[KeyCode.E]);
-    else if (Input.GetKeyDown(KeyCode.F))
+    else if (keyboard.fKey.wasPressedThisFrame)
       SetAndClose(ColorCode.KeyCodes[KeyCode.F]);
-    else if (Input.GetKeyDown(KeyCode.G))
+    else if (keyboard.gKey.wasPressedThisFrame)
       SetAndClose(ColorCode.KeyCodes[KeyCode.G]);
-    else if (Input.GetKeyDown(KeyCode.H))
+    else if (keyboard.hKey.wasPressedThisFrame)
       SetAndClose(ColorCode.KeyCodes[KeyCode.H]);
   }
 
@@ -88,7 +91,7 @@ public class ColorCodePickerDialog : ModalDialog
 
     m_RectTransform.localScale = Vector3.zero;
     ActionMaster.Actions.Scale(gameObject, Vector3.one, m_OpenDuration, new Ease(Ease.Back.Out));
-    ActionMaster.Actions.Rotate2DRT(gameObject, 360, m_OpenDuration, new Ease(Ease.Back.Out));
+    ActionMaster.Actions.Rotate2DRTEuler(gameObject, 360, m_OpenDuration, new Ease(Ease.Back.Out));
   }
 
 
@@ -101,7 +104,7 @@ public class ColorCodePickerDialog : ModalDialog
     var closeSeq = ActionMaster.Actions.Sequence();
     var closeGrp = closeSeq.Group();
     closeGrp.Scale(gameObject, Vector3.zero, m_OpenDuration, new Ease(Ease.Quad.In));
-    closeGrp.Rotate2DRT(gameObject, 360, m_OpenDuration, new Ease(Ease.Quad.In));
+    closeGrp.Rotate2DRTEuler(gameObject, 360, m_OpenDuration, new Ease(Ease.Quad.In));
     closeSeq.Call(Destroy, gameObject);
 
     //Disconnect all assigned tiles from responding to future color wheels.

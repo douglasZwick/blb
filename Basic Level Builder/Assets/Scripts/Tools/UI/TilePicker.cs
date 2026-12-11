@@ -16,11 +16,12 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI; //Image.
 using UnityEngine.EventSystems; //Access to Unity events for the mouse.
+using NewestFileData;
 
 [RequireComponent(typeof(Image))]
 public class TilePicker : MonoBehaviour, IPointerClickHandler
 {
-  public static Dictionary<TileType, Image> s_Icons = new Dictionary<TileType, Image>();
+  public static Dictionary<TileType, Image> s_Icons = new();
 
   /************************************************************************************/
 
@@ -35,7 +36,7 @@ public class TilePicker : MonoBehaviour, IPointerClickHandler
 
   private void Awake()
   {
-    var tileGrids = FindObjectsOfType<TileGrid>();
+    var tileGrids = FindObjectsByType<TileGrid>();
 
     foreach (var tileGrid in tileGrids)
     {

@@ -1,6 +1,6 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
+using NewestFileData;
 
 [RequireComponent(typeof(PlatformerMover))]
 [RequireComponent(typeof(TileDirection))]
@@ -188,7 +188,7 @@ public class GoonController : MonoBehaviour
   }
 
 
-  void FaceRight(bool snap = false)
+  void FaceRight()
   {
     m_FacingDirection = Direction.RIGHT;
 

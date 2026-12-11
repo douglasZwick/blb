@@ -1,8 +1,7 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Analytics;
 using UnityEngine.Events;
+using NewestFileData;
 
 public class KeyCollector : MonoBehaviour
 {
@@ -24,7 +23,7 @@ public class KeyCollector : MonoBehaviour
 
   private void Awake()
   {
-    m_KeyHolder = FindObjectOfType<KeysDisplay>();
+    m_KeyHolder = FindAnyObjectByType<KeysDisplay>();
 
     GlobalData.DoorSectionOpened += OnDoorSectionOpened;
   }

@@ -11,6 +11,8 @@ using System.IO;
 using System.Linq;
 using UnityEngine;
 using static LevelVersioning;
+using NewestFileData;
+using FileInfo = NewestFileData.FileInfo;
 
 public class FileSystem : FileSystemInternal
 {
@@ -22,7 +24,7 @@ public class FileSystem : FileSystemInternal
     {
       if (_instance == null)
       {
-        _instance = FindObjectOfType<FileSystem>();
+        _instance = FindAnyObjectByType<FileSystem>();
       }
       return _instance;
     }
@@ -43,7 +45,7 @@ public class FileSystem : FileSystemInternal
 
   public string GetMountedFilePath()
   {
-    return m_MountedFileInfo.m_SaveFilePath;
+    return m_MountedFileInfo?.m_SaveFilePath;
   }
 
   public void WaitForSavingToFinish()
@@ -51,11 +53,10 @@ public class FileSystem : FileSystemInternal
     WaitForSavingToFinishEx();
   }
 
-  // Converts a file and saves it to the default saves directory
-  // Will overwite file if it is in the same directory
-  public bool TryConvertV0FileToV1File(string filePathToConvert, string newFileName, out string newFilePath)
+  public void StartSavingThreadForConversion(string destFilePath, FileInfo sourceFileInfo, Dictionary<Vector2Int, Element> gridDictionary,
+    bool autosave, bool isSaveAs, bool updateCameraPosButtonPressed, bool shouldPrintElapsedTime, bool shouldMountFile = true)
   {
-    return TryConvertV0FileToV1FileEx(filePathToConvert, newFileName, out newFilePath);
+    StartSavingThread(destFilePath, sourceFileInfo, gridDictionary, autosave, isSaveAs, updateCameraPosButtonPressed, shouldPrintElapsedTime, shouldMountFile);
   }
 
   /// <summary>

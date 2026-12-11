@@ -10,6 +10,7 @@ Copyright 2018-2025, DigiPen Institute of Technology
 ***************************************************/
 
 using System.Collections.Generic;
+using NewestFileData;
 using UnityEngine;
 
 public class PathTool : BlbTool
@@ -37,7 +38,7 @@ public class PathTool : BlbTool
 
   Vector2Int m_PointerDownPosition;
   Vector2Int m_PointerDragEndPosition;
-  List<TileGrid.Element> m_SelectedElements;
+  List<Element> m_SelectedElements;
   Vector2Int m_AnchorIndex;
   //Vector2Int m_AnchorStartingIndex; // used for moving the anchor
   List<Vector2Int> m_Path;
@@ -49,9 +50,9 @@ public class PathTool : BlbTool
 
   void Start()
   {
-    m_TileGrid = FindObjectOfType<TileGrid>();
-    m_TilesPalette = FindObjectOfType<TilesPalette>();
-    m_ToolsPalette = FindObjectOfType<ToolsPalette>();
+    m_TileGrid = FindAnyObjectByType<TileGrid>();
+    m_TilesPalette = FindAnyObjectByType<TilesPalette>();
+    m_ToolsPalette = FindAnyObjectByType<ToolsPalette>();
 
     m_ToolID = Tools.PATH;
 
@@ -309,7 +310,7 @@ public class PathTool : BlbTool
   void EnterIdle()
   {
     m_State = State.Idle;
-    m_SelectedElements = new List<TileGrid.Element>();
+    m_SelectedElements = new List<Element>();
 
     if (m_AnchorIconTransform != null)
       Destroy(m_AnchorIconTransform.gameObject);
@@ -388,19 +389,15 @@ public class PathTool : BlbTool
 
     if (delta.x < 0)
     {
-      var temp = min.x;
-      min.x = max.x;
-      max.x = temp;
+      (max.x, min.x) = (min.x, max.x);
     }
 
     if (delta.y < 0)
     {
-      var temp = min.y;
-      min.y = max.y;
-      max.y = temp;
+      (max.y, min.y) = (min.y, max.y);
     }
 
-    m_SelectedElements = new List<TileGrid.Element>();
+    m_SelectedElements = new List<Element>();
 
     for (var y = min.y; y <= max.y; ++y)
     {
@@ -627,16 +624,12 @@ public class PathTool : BlbTool
 
     if (delta.x < 0)
     {
-      var temp = min.x;
-      min.x = max.x;
-      max.x = temp;
+      (max.x, min.x) = (min.x, max.x);
     }
 
     if (delta.y < 0)
     {
-      var temp = min.y;
-      min.y = max.y;
-      max.y = temp;
+      (max.y, min.y) = (min.y, max.y);
     }
 
     var minBounds = new Vector3(min.x, min.y);

@@ -1,20 +1,22 @@
 ﻿/***************************************************
 Authors:        Douglas Zwick, Brenden Epp
-Last Updated:   6/10/2026
+Last Updated:   8/24/2026
 
-Copyright 2018-2025, DigiPen Institute of Technology
+Copyright 2018-2026, DigiPen Institute of Technology
 ***************************************************/
 
-using B83.Win32;
+using B83.Win32; // Drag and drop
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
+using System.Runtime.InteropServices; // DllImport
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 using static LevelVersioning;
+using NewestFileData;
+using FileInfo = NewestFileData.FileInfo;
 
 public class FileSystemInternal : MonoBehaviour
 {
@@ -72,12 +74,12 @@ public class FileSystemInternal : MonoBehaviour
   // A thread to run when saving should be performed.
   // Only one save thread is run at once.
   private Task m_SavingThread;
-  private static int mainThreadId;
+  private static int s_MainThreadId = -1;
   public static bool IsMainThread
   {
     get
     {
-      return Thread.CurrentThread.ManagedThreadId == mainThreadId;
+      return Thread.CurrentThread.ManagedThreadId == s_MainThreadId;
     }
   }
 
@@ -87,112 +89,20 @@ public class FileSystemInternal : MonoBehaviour
   [DllImport("__Internal")]
   private static extern void SyncFiles();
 
-  #region FileStructure classes
-
-  public struct FileInfo
-  {
-    public string m_SaveFilePath;
-    // The version of the manual or autosave that is loaded
-    public LevelVersion m_LoadedVersion;
-    public FileData m_FileData;
-    public FileHeader m_FileHeader;
-  }
-
-  public class FileHeader
-  {
-    public FileHeader(string ver = "", bool isTempFile = false)
-    {
-      m_BlbVersion = new(ver);
-      m_IsTempFile = isTempFile;
-    }
-
-    public Version m_BlbVersion;
-    public bool m_IsTempFile = false;
-  }
-
-  public class FileData
-  {
-    public FileData()
-    {
-      m_ManualSaves = new List<LevelData>();
-      m_AutoSaves = new List<LevelData>();
-      m_Description = "";
-    }
-    public List<LevelData> m_ManualSaves;
-    public List<LevelData> m_AutoSaves;
-    public uint m_LastId;
-    public string m_Description;
-  }
-
-  public class LevelData
-  {
-    public LevelData()
-    {
-      m_AddedTiles = new List<TileGrid.Element>();
-      m_RemovedTiles = new List<Vector2Int>();
-      m_Name = "";
-    }
-
-    public LevelVersion m_Version;
-    public string m_Name;
-    public uint m_Id;
-    public Vector2 m_CameraPos;
-    public string m_Thumbnail;
-    public DateTime m_TimeStamp;
-    public List<TileGrid.Element> m_AddedTiles;
-    public List<Vector2Int> m_RemovedTiles;
-  }
-
-  public class ThumbnailTile
-  {
-    public Color[] m_ColorData;
-
-    public ThumbnailTile(TileType tileType, Color[] atlasBuffer,
-      int atlasWidth, Vector2Int tileSize)
-    {
-      m_ColorData = new Color[tileSize.x * tileSize.y];
-      // The buffer contains the pixel colors starting from the bottom-left
-      //   corner of the texture. I believe it then goes to the right, and when
-      //   it reaches the end of a row, it goes back to the start of the next
-      //   row up from there.
-      // startIndex is the index of the bottom-left pixel in the tile.
-      var startIndex = (int)tileType * tileSize.x;
-      // This is the index for writing to the thumbnail tile, incremented
-      //   manually in the loop, so it's separate from the x and y indices that
-      //   are only used to read from the atlas.
-      var dataIndex = 0;
-
-      for (var y = 0; y < tileSize.y; ++y)
-      {
-        for (var x = 0; x < tileSize.x; ++x)
-        {
-          var color = atlasBuffer[startIndex + x + y * atlasWidth];
-          m_ColorData[dataIndex] = color;
-          ++dataIndex;
-        }
-      }
-    }
-  }
-  #endregion
-
-  // Start is called before the first frame update
   void Start()
   {
-    mainThreadId = Thread.CurrentThread.ManagedThreadId;
+    s_MainThreadId = Thread.CurrentThread.ManagedThreadId;
     s_EditorVersion = new(Application.version);
-    m_ModalDialogMaster = FindObjectOfType<ModalDialogMaster>();
-
-    m_FileDirUtilities.InitSavesDirectory();
+    m_ModalDialogMaster = FindAnyObjectByType<ModalDialogMaster>();
 
     // Thumbnail generation init
     var tileHeight = (int)m_ThumbnailTileAtlas.rect.height;
     m_ThumbnailTileSize = new Vector2Int(tileHeight, tileHeight);
     GenerateThumbnailTiles();
 
-    FileBackwardsConversion.ConvertAllOldFiles();
-
     // Call any functions pushed to the main thread,
     // as there might be ones added files to the file list which we don't want to do untill after the list is updated
+    FileBackwardsConversion.ConvertAllOldFiles();
     m_MainThreadDispatcher.Update();
     m_FileDirUtilities.UpdateFilesList();
     CheckForTempFiles();
@@ -233,7 +143,8 @@ public class FileSystemInternal : MonoBehaviour
   // Check if any file got deleted when we were off the game
   private async void OnApplicationFocus(bool focus)
   {
-    if (focus)
+    // If we are focusing on the window, and start has run (setting the main thread id)
+    if (focus && s_MainThreadId != -1)
     {
       // If we have a saving thread running, wait for it to finish before checking if a file was removed
       m_SavingThread?.Wait();
@@ -251,6 +162,8 @@ public class FileSystemInternal : MonoBehaviour
       }
 
       // Update file list incase files were added or removed
+      FileBackwardsConversion.ConvertAllOldFiles();
+      m_MainThreadDispatcher.Update();
       m_FileDirUtilities.UpdateFilesList();
     }
   }
@@ -306,7 +219,7 @@ public class FileSystemInternal : MonoBehaviour
   private void CreateEmptyTempFile()
   {
     // This first save will be an empty manual
-    CreateFileInfo(out m_MountedFileInfo);
+    m_MountedFileInfo = FileInfo.Create() as FileInfo;
 
     string destFilePath = m_FileDirUtilities.CreateTempFileName();
     m_MountedFileInfo.m_FileHeader.m_IsTempFile = true;
@@ -314,31 +227,6 @@ public class FileSystemInternal : MonoBehaviour
     m_MountedFileInfo.m_FileData.m_ManualSaves[0].m_TimeStamp = DateTime.Now;
     // Mount temp file so we can check when the full file path isn't the temp file
     MountFile(destFilePath, m_MountedFileInfo, new(0, 0));
-  }
-
-  /// <summary>
-  /// Creates new file data structures.
-  /// </summary>
-  private static void CreateFileInfo(out FileInfo fileInfo, string filePath = "")
-  {
-    if (s_EditorVersion == null)
-      s_EditorVersion = new(Application.version);
-
-    fileInfo = new()
-    {
-      m_SaveFilePath = filePath,
-      m_FileHeader = new(s_EditorVersion.ToString(), false),
-      m_FileData = new()
-    };
-  }
-
-  /// <summary>
-  /// Clears the file data structures.
-  /// </summary>
-  private void ClearFileData(FileInfo fileInfo)
-  {
-    fileInfo.m_FileHeader = null;
-    fileInfo.m_FileData = null;
   }
 
   /// <summary>
@@ -387,12 +275,16 @@ public class FileSystemInternal : MonoBehaviour
 
   private bool IsFileMounted()
   {
-    return !String.IsNullOrEmpty(m_MountedFileInfo.m_SaveFilePath);
+    if (m_MountedFileInfo != null)
+      return !String.IsNullOrEmpty(m_MountedFileInfo.m_SaveFilePath);
+    return false;
   }
 
   protected bool IsFileMounted(string filePath)
   {
-    return m_MountedFileInfo.m_SaveFilePath == filePath;
+    if (m_MountedFileInfo != null)
+      return m_MountedFileInfo.m_SaveFilePath == filePath;
+    return false;
   }
 
   protected void RenameMountedFile(string newFilePath)
@@ -431,7 +323,7 @@ public class FileSystemInternal : MonoBehaviour
     }
   }
 
-  private string GenerateThumbnail(Dictionary<Vector2Int, TileGrid.Element> _grid)
+  private string GenerateThumbnail(Dictionary<Vector2Int, Element> _grid)
   {
     // TODO, code to generate thumbnail
     // Texutre needs to be uncompressed and marked for read/write (Might be diffrent if the image is generated)
@@ -567,9 +459,9 @@ public class FileSystemInternal : MonoBehaviour
     // If we have a thread running
     m_SavingThread?.Wait();
 
-    if (!FileDataExists(m_MountedFileInfo.m_FileData))
+    if (m_MountedFileInfo == null || !FileDataExists(m_MountedFileInfo.m_FileData))
     {
-      CreateFileInfo(out m_MountedFileInfo);
+      m_MountedFileInfo = FileInfo.Create() as FileInfo;
     }
 
     string destFilePath;
@@ -650,7 +542,7 @@ public class FileSystemInternal : MonoBehaviour
     await Save(isAutoSave, null, false, shouldPrintElapsedTime, shouldMountFile);
   }
 
-  protected void StartSavingThread(string destFilePath, FileInfo sourceFileInfo, Dictionary<Vector2Int, TileGrid.Element> gridDictionary,
+  protected void StartSavingThread(string destFilePath, FileInfo sourceFileInfo, Dictionary<Vector2Int, Element> gridDictionary,
     bool autosave, bool isSaveAs, bool updateCameraPosButtonPressed, bool shouldPrintElapsedTime, bool shouldMountFile = true)
   {
     // Store camera position to the nearest tile
@@ -699,7 +591,7 @@ public class FileSystemInternal : MonoBehaviour
   }
 
   private void SavingThreadFlatten(FileInfo sourceFileInfo, string destFilePath, bool shouldPrintElapsedTime,
-    Dictionary<Vector2Int, TileGrid.Element> gridDictionary, Vector2 cameraPos, string thumbnail, bool shouldMountFile)
+    Dictionary<Vector2Int, Element> gridDictionary, Vector2 cameraPos, string thumbnail, bool shouldMountFile)
   {
     var startTime = DateTime.Now;
 
@@ -715,7 +607,7 @@ public class FileSystemInternal : MonoBehaviour
 
     LevelData levelData = new()
     {
-      m_AddedTiles = new List<TileGrid.Element>(gridDictionary.Values),
+      m_AddedTiles = new List<Element>(gridDictionary.Values),
       m_TimeStamp = DateTime.Now,
       m_Version = new(1, 0),
       m_Thumbnail = thumbnail,
@@ -740,7 +632,7 @@ public class FileSystemInternal : MonoBehaviour
   }
 
   private void SavingThread(FileInfo sourceFileInfo, string destFilePath, bool autosave, bool shouldPrintElapsedTime,
-    bool updateCameraPosButtonPressed, Dictionary<Vector2Int, TileGrid.Element> gridDictionary, Vector2 cameraPos, string thumbnail, bool shouldMountFile)
+    bool updateCameraPosButtonPressed, Dictionary<Vector2Int, Element> gridDictionary, Vector2 cameraPos, string thumbnail, bool shouldMountFile)
   {
     var startTime = DateTime.Now;
 
@@ -862,7 +754,7 @@ public class FileSystemInternal : MonoBehaviour
 
     bool isOverwriting = File.Exists(destFilePath);
 
-    CreateFileInfo(out FileInfo sourceInfo, destFilePath);
+    FileInfo sourceInfo = FileInfo.Create(destFilePath) as FileInfo;
 
     // If we are exporting out multiple versions, this variable should exist
     if (m_PendingExportVersions != null)
@@ -982,7 +874,7 @@ public class FileSystemInternal : MonoBehaviour
     using BinaryWriter writer = new(stream);
 
     // Write file version first so we can later check for future file changes and adapt
-    writer.Write(sourceFileInfo.m_FileHeader.m_BlbVersion.ToString());
+    writer.Write(s_EditorVersion.ToString());
     writer.Write(sourceFileInfo.m_FileHeader.m_IsTempFile);
     writer.Write(sourceFileInfo.m_FileData.m_Description);
 
@@ -1012,7 +904,7 @@ public class FileSystemInternal : MonoBehaviour
     writer.Write(levelData.m_TimeStamp.Ticks);
 
     writer.Write((ushort)levelData.m_AddedTiles.Count);
-    foreach (TileGrid.Element tile in levelData.m_AddedTiles)
+    foreach (Element tile in levelData.m_AddedTiles)
     {
       tile.WriteBinary(writer);
     }
@@ -1075,7 +967,6 @@ public class FileSystemInternal : MonoBehaviour
   /// <exception cref="Exception">Thrown when the file cannot be found.</exception>
   protected void GetFileInfoFromFullFilePathEx(string fullFilePath, out FileInfo fileInfo)
   {
-    CreateFileInfo(out fileInfo, fullFilePath);
     if (!File.Exists(fullFilePath))
     {
       throw new Exception($"File not found: {fullFilePath}");
@@ -1085,11 +976,11 @@ public class FileSystemInternal : MonoBehaviour
     {
       using FileStream stream = new(fullFilePath, FileMode.Open, FileAccess.Read, FileShare.Read);
       using BinaryReader reader = new(stream);
-      ReadBinaryStream(reader, ref fileInfo);
+      fileInfo = FileInfo.ReadAndCreate(reader, fullFilePath) as FileInfo;
     }
     catch (Exception e)
     {
-      var errorString = $"Error reading save file {Path.GetFileName(fileInfo.m_SaveFilePath)}. The file data may be corrupted.";
+      var errorString = $"Error reading save file {Path.GetFileName(fullFilePath)}. The file data may be corrupted.";
       m_MainThreadDispatcher.Enqueue(() => StatusBar.Error(errorString, $"{e.Message} ({e.GetType()})"));
       throw new Exception(errorString);
     }
@@ -1108,7 +999,7 @@ public class FileSystemInternal : MonoBehaviour
     if (GlobalData.AreEffectsUnderway())
       return;
 
-    // If we are trying to load the same file and version as we currently have mounted, skip
+    // If we are trying to load the same file and version that we currently have mounted, skip
     if (IsFileMounted() && m_MountedFileInfo.m_SaveFilePath.Equals(fullFilePath))
     {
       LevelVersion toLoadVersion = version ?? new(GetLastManualSaveVersion(m_MountedFileInfo.m_FileData), 0);
@@ -1182,69 +1073,9 @@ public class FileSystemInternal : MonoBehaviour
   // Intermidiatarty load function. Calls the rest of the load functions.
   private void LoadFromBinaryStream(BinaryReader reader, LevelVersion? version = null)
   {
-    CreateFileInfo(out m_MountedFileInfo);
-
-    ReadBinaryStream(reader, ref m_MountedFileInfo);
+    m_MountedFileInfo = FileInfo.ReadAndCreate(reader) as FileInfo;
 
     m_TileGrid.LoadFromDictonary(GetGridDictionaryFromFileData(m_MountedFileInfo, version));
-  }
-
-  private void ReadBinaryStream(BinaryReader reader, ref FileInfo fileInfo)
-  {
-    // Write file version first so we can later check for future file changes and adapt
-    fileInfo.m_FileHeader.m_BlbVersion = new(reader.ReadString());
-    // TODO, from here add check to see if the file is new or old and how to proceed with the read
-    fileInfo.m_FileHeader.m_IsTempFile = reader.ReadBoolean();
-    fileInfo.m_FileData.m_Description = reader.ReadString();
-
-    ushort count = reader.ReadUInt16();
-    fileInfo.m_FileData.m_ManualSaves = new(count);
-    for (ushort i = 0; i < count; ++i)
-    {
-      fileInfo.m_FileData.m_ManualSaves.Add(ReadLevelDataBinarySteam(reader));
-      fileInfo.m_FileData.m_ManualSaves[i].m_Id = i;
-    }
-
-    // Start the id count at the last manual save id for the auto saves
-    uint id = (uint)fileInfo.m_FileData.m_ManualSaves.Count;
-
-    count = reader.ReadUInt16();
-    fileInfo.m_FileData.m_AutoSaves = new(count);
-    for (ushort i = 0; i < count; ++i)
-    {
-      fileInfo.m_FileData.m_AutoSaves.Add(ReadLevelDataBinarySteam(reader));
-      fileInfo.m_FileData.m_AutoSaves[i].m_Id = id + i;
-    }
-
-    fileInfo.m_FileData.m_LastId = id + (uint)fileInfo.m_FileData.m_AutoSaves.Count - 1;
-  }
-
-  private LevelData ReadLevelDataBinarySteam(BinaryReader reader)
-  {
-    LevelData levelData = new()
-    {
-      m_Version = LevelVersion.ReadBinary(reader),
-      m_Name = reader.ReadString(),
-      m_CameraPos = new(reader.ReadInt16(), reader.ReadInt16()),
-      m_Thumbnail = reader.ReadString(),
-      m_TimeStamp = new(reader.ReadInt64()),
-    };
-
-    ushort count = reader.ReadUInt16();
-    levelData.m_AddedTiles = new(count);
-    for (ushort i = 0; i < count; ++i)
-    {
-      levelData.m_AddedTiles.Add(TileGrid.Element.ReadBinary(reader));
-    }
-
-    count = reader.ReadUInt16();
-    levelData.m_RemovedTiles = new(count);
-    for (ushort i = 0; i < count; ++i)
-    {
-      levelData.m_RemovedTiles.Add(new(reader.ReadInt16(), reader.ReadInt16()));
-    }
-
-    return levelData;
   }
 
   public void DeleteFileEx(string fullFilePath)
@@ -1252,7 +1083,7 @@ public class FileSystemInternal : MonoBehaviour
     File.Delete(fullFilePath);
 
     // If we deleted the file we have open, unmount it
-    if (m_MountedFileInfo.m_SaveFilePath == fullFilePath)
+    if (IsFileMounted() && m_MountedFileInfo.m_SaveFilePath == fullFilePath)
     {
       UnmountFile();
       // Also clear all tiles so the users sees the level as fully deleted
@@ -1262,121 +1093,10 @@ public class FileSystemInternal : MonoBehaviour
     m_FileDirUtilities.UpdateFilesList();
   }
 
-  // Returns true if the conversion was sucessful
-  protected bool TryConvertV0FileToV1FileEx(string filePathToConvert, string newFileName, out string newFilePath)
-  {
-    newFilePath = "";
-    try
-    {
-      string[] jsonStrings = File.ReadAllLines(filePathToConvert);
-
-      int failedLines = TryCreateDictonaryFromJsonStrings(jsonStrings, out Dictionary<Vector2Int, TileGrid.Element> gridDictionary);
-
-      if (failedLines <= -1)
-      {
-        StatusBar.Print($"This level seems to be invalid and can not be converted.");
-        Debug.Log($"File with path\"" + filePathToConvert + "\" was unable to be converted.");
-        return false;
-      }
-      else if (failedLines > 0)
-      {
-        StatusBar.Print($"File converted with {failedLines} read failures");
-      }
-
-      bool autosave = false;
-      bool isSaveAs = true;
-      bool updateCameraPosButtonPressed = false;
-      bool shouldPrintElapsedTime = false;
-      bool shouldMountFile = false;
-      var directoryPath = m_FileDirUtilities.GetCurrentDirectoryPath();
-      var baseFileName = Path.GetFileNameWithoutExtension(newFileName);
-      newFilePath = Path.Combine(directoryPath, newFileName);
-
-      // If a file already exists with the same name in the default directory, change the file name
-      int duplicateIndex = 1;
-      while (File.Exists(newFilePath))
-      {
-        newFileName = $"{baseFileName} ({duplicateIndex}){FileDirUtilities.s_FilenameExtension}";
-        newFilePath = Path.Combine(directoryPath, newFileName);
-        duplicateIndex++;
-      }
-
-      CreateFileInfo(out FileInfo sourceFileInfo, newFilePath);
-      StartSavingThread(newFilePath, sourceFileInfo, gridDictionary, autosave, isSaveAs, updateCameraPosButtonPressed, shouldPrintElapsedTime, shouldMountFile);
-    }
-    catch (Exception e)
-    {
-      Debug.LogError($"Error while loading. {e.Message} ({e.GetType()})");
-      return false;
-    }
-    return true;
-  }
-
-  // Creates a grid of tiles from JSON strings from BLB V0
-  // Returns the number of failures. If there were no sucesses, returns -1.
-  private int TryCreateDictonaryFromJsonStrings(string[] jsonStrings, out Dictionary<Vector2Int, TileGrid.Element> gridDictionary)
-  {
-    int successes = 0;
-    int failures = 0;
-
-    bool startTileFound = false;
-    Vector2 camPos = Vector2.zero;
-    Vector2 minBounds = new(float.MaxValue, float.MaxValue);
-    Vector2 maxBounds = new(float.MinValue, float.MinValue);
-
-    gridDictionary = new();
-    foreach (var jsonString in jsonStrings)
-    {
-      try
-      {
-        TileGrid.Element element = JsonUtility.FromJson<TileGrid.Element>(jsonString);
-        Vector2Int index = element.m_GridIndex;
-        gridDictionary.Add(index, element);
-
-        if (!startTileFound)
-        {
-          if (element.m_Type == TileType.START)
-          {
-            camPos = index;
-            startTileFound = true;
-          }
-
-          if (index.x < minBounds.x)
-            minBounds.x = index.x;
-          if (index.x > maxBounds.x)
-            maxBounds.x = index.x;
-          if (index.y < minBounds.y)
-            minBounds.y = index.y;
-          if (index.y > maxBounds.y)
-            maxBounds.y = index.y;
-        }
-
-        ++successes;
-      }
-      catch (System.ArgumentException e)
-      {
-        Debug.Log($"Failed to parse the line \"{jsonString}\" " +
-          $"as a grid element. {e.Message} ({e.GetType()})");
-
-        ++failures;
-      }
-    }
-
-    if (successes > 0)
-    {
-      if (!startTileFound)
-        camPos = maxBounds - minBounds;
-
-      Camera.main.transform.position = new Vector3(camPos.x, camPos.y, Camera.main.transform.position.z);
-      return failures;
-    }
-    return -1;
-  }
-
   protected void UpdateLoadedVersionIfDeleted(FileInfo fileInfo, LevelVersion version)
   {
     // If deleting from our own loaded file
-    if (m_MountedFileInfo.m_SaveFilePath == fileInfo.m_SaveFilePath)
+    if (IsFileMounted() && m_MountedFileInfo.m_SaveFilePath == fileInfo.m_SaveFilePath)
     {
       // Mark the version we have loaded from to be the newest one
       if (m_MountedFileInfo.m_LoadedVersion.m_ManualVersion == version.m_ManualVersion && fileInfo.m_FileData.m_ManualSaves.Count > 0)
@@ -1410,7 +1130,7 @@ public class FileSystemInternal : MonoBehaviour
     {
       // If deleting from our own loaded file
       // Update the mounted data to the new data
-      if (m_MountedFileInfo.m_SaveFilePath == fileInfo.m_SaveFilePath)
+      if (IsFileMounted() && m_MountedFileInfo.m_SaveFilePath == fileInfo.m_SaveFilePath)
       {
         m_MountedFileInfo = fileInfo;
       }

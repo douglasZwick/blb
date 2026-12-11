@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.Events;
+using NewestFileData;
 
 public class ColorCode : MonoBehaviour
 {
@@ -62,7 +63,8 @@ public class ColorCode : MonoBehaviour
   [HideInInspector]
   public TileColor m_TileColor;
   [HideInInspector]
-  public TileGrid.Element m_Element;
+  [System.NonSerialized]
+  public Element m_Element;
 
   [System.Serializable]
   public class Events

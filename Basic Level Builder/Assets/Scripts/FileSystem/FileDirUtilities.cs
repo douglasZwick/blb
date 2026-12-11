@@ -20,20 +20,21 @@ public class FileDirUtilities : MonoBehaviour
   readonly static public string s_DefaultDirectoryName = "Levels";
   readonly static public string s_FilenameExtension = ".blb";
   readonly static public string s_TempFilePrefix = "backup_file_";
+  readonly static private Version s_OldestSupportedVersion = new(1, 2, 1, 0);
 
   public GameObject m_FileItemPrefab;
   public UiListView m_SaveList;
 
-  protected string m_CurrentDirectoryPath;
+  private string m_CurrentDirectoryPath;
   private string m_AppName;
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
   private System.IntPtr m_WindowPtr;
 #endif
-  
+
   private void Awake()
   {
     m_AppName = Application.productName;
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
     m_WindowPtr = FindWindow(null, m_AppName);
     if (m_WindowPtr == System.IntPtr.Zero)
     {
@@ -60,21 +61,15 @@ public class FileDirUtilities : MonoBehaviour
     if (!Directory.Exists(m_CurrentDirectoryPath))
       Directory.CreateDirectory(m_CurrentDirectoryPath);
   }
-  
+
   public void UpdateFilesList()
   {
     if (GlobalData.AreEffectsUnderway())
       return;
 
-    if (m_CurrentDirectoryPath == null)
-      InitSavesDirectory();
-
-    if (!Directory.Exists(m_CurrentDirectoryPath))
-      Directory.CreateDirectory(m_CurrentDirectoryPath);
-
     try
     {
-      var filePaths = Directory.GetFiles(m_CurrentDirectoryPath);
+      var filePaths = Directory.GetFiles(GetCurrentDirectoryPath());
       var validFilePaths = filePaths.Where(path => IsFileValid(path) && !IsTempFile(path)).ToArray();
 
       if (filePaths.Length == 0)
@@ -94,7 +89,9 @@ public class FileDirUtilities : MonoBehaviour
         // at this point, filePaths is already sorted chronologically
         AddFileItemsForFiles(validFilePaths);
 
-        FileItemSetSelected(FileSystem.Instance.GetMountedFilePath());
+        string filePath = FileSystem.Instance.GetMountedFilePath();
+        if (filePath != null)
+          FileItemSetSelected(filePath);
       }
     }
     catch (Exception e)
@@ -109,12 +106,12 @@ public class FileDirUtilities : MonoBehaviour
     if (GlobalData.AreEffectsUnderway())
       return null;
 
-    if (!Directory.Exists(m_CurrentDirectoryPath))
+    if (!Directory.Exists(GetCurrentDirectoryPath()))
       return null;
 
     try
     {
-      var filePaths = Directory.GetFiles(m_CurrentDirectoryPath);
+      var filePaths = Directory.GetFiles(GetCurrentDirectoryPath());
 
       var validFilePaths = filePaths
           .Where(path => IsFileValid(path))
@@ -142,10 +139,12 @@ public class FileDirUtilities : MonoBehaviour
 
   public string GetCurrentDirectoryPath()
   {
+    if (m_CurrentDirectoryPath == null || !Directory.Exists(m_CurrentDirectoryPath))
+      InitSavesDirectory();
     return m_CurrentDirectoryPath;
   }
 
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
   [DllImport("user32.dll", EntryPoint = "SetWindowText")]
   public static extern bool SetWindowText(System.IntPtr hwnd, string lpString);
   [DllImport("user32.dll", EntryPoint = "FindWindow")]
@@ -154,7 +153,7 @@ public class FileDirUtilities : MonoBehaviour
 
   public void SetTitleBarFileName(string filePath)
   {
-    #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
     if (m_WindowPtr == System.IntPtr.Zero ||FileSystem.Instance.m_IsAppQuitting)
       return;
 
@@ -163,7 +162,7 @@ public class FileDirUtilities : MonoBehaviour
         : m_AppName + " - " + Path.GetFileNameWithoutExtension(filePath);
 
     SetWindowText(m_WindowPtr, newTitle);
-    #endif
+#endif
   }
 
   public static bool IsFileNameValid(string name)
@@ -277,7 +276,7 @@ public class FileDirUtilities : MonoBehaviour
 
   static public bool IsSupportedVersion(string fullFilePath)
   {
-    return GetFileVersion(fullFilePath) >= FileBackwardsConversion.s_LatestFileVersionPerConversion[^1];
+    return GetFileVersion(fullFilePath) >= s_OldestSupportedVersion;
   }
 
   // Returns version 0 if not found
@@ -294,7 +293,7 @@ public class FileDirUtilities : MonoBehaviour
     {
       string errorStr = $"Error checking save file version: {Path.GetFileName(fullFilePath)}. {e.Message} ({e.GetType()})";
       Debug.Log(errorStr);
-      fileVersion = new(0,0);
+      fileVersion = new(0, 0);
     }
 
     return fileVersion;
@@ -420,7 +419,7 @@ public class FileDirUtilities : MonoBehaviour
   public string CreateTempFileName()
   {
     string tempFilePath = s_TempFilePrefix + DateTime.Now.ToString("yy-M-d-HH-mm");
-    tempFilePath = Path.Combine(m_CurrentDirectoryPath, tempFilePath);
+    tempFilePath = Path.Combine(GetCurrentDirectoryPath(), tempFilePath);
     int dup = 0;
     string tempFilePathDup = tempFilePath + s_FilenameExtension;
     while (File.Exists(tempFilePathDup))
@@ -433,7 +432,7 @@ public class FileDirUtilities : MonoBehaviour
 
   public string CreateFilePath(string fileName)
   {
-    return Path.Combine(m_CurrentDirectoryPath, fileName + s_FilenameExtension);
+    return Path.Combine(GetCurrentDirectoryPath(), fileName + s_FilenameExtension);
   }
 
   /// <summary>
