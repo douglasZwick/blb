@@ -4,9 +4,9 @@ using UnityEngine;
 
 public class Outliner : MonoBehaviour
 {
-  static Vector3 s_One = new Vector3(1, 1, 0);
-  static Vector3 s_Half = new Vector3(0.5f, 0.5f, 0);
-  static float s_BoundsChangeDuration = 0.06f;
+  static Vector3 s_One = new(1, 1, 0);
+  static Vector3 s_Half = new(0.5f, 0.5f, 0);
+  static readonly float s_BoundsChangeDuration = 0.06f;
 
   public SpriteRenderer m_BackgroundRenderer;
   public SpriteMask m_SpriteMask;
@@ -48,6 +48,11 @@ public class Outliner : MonoBehaviour
 
   // just to appease the editor
   private void Start() { }
+
+  private void LateUpdate()
+  {
+    Outline();
+  }
 
 
   public void OutlineWithBounds(Vector3 minBounds, Vector3 maxBounds)

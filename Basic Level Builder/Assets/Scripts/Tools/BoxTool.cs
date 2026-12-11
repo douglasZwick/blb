@@ -180,16 +180,12 @@ public class BoxTool : BlbTool
 
     if (delta.x < 0)
     {
-      var temp = min.x;
-      min.x = max.x;
-      max.x = temp;
+      (max.x, min.x) = (min.x, max.x);
     }
 
     if (delta.y < 0)
     {
-      var temp = min.y;
-      min.y = max.y;
-      max.y = temp;
+      (max.y, min.y) = (min.y, max.y);
     }
 
     var minBounds = new Vector3(min.x, min.y);

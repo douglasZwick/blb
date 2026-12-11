@@ -8429,7 +8429,7 @@ MonoBehaviour:
   m_VolumeTrigger: {fileID: 0}
   m_VolumeFrameworkUpdateModeOption: 2
   m_RenderPostProcessing: 1
-  m_Antialiasing: 2
+  m_Antialiasing: 0
   m_AntialiasingQuality: 2
   m_StopNaN: 0
   m_Dithering: 0
@@ -23364,23 +23364,23 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1335229421}
-  - {fileID: 1039304561}
   - {fileID: 267319745}
+  - {fileID: 752470541}
+  - {fileID: 1039304561}
   - {fileID: 1261008450}
+  - {fileID: 1183389125}
+  - {fileID: 2025204840}
+  - {fileID: 121617528}
+  - {fileID: 887415597}
   - {fileID: 677530819}
   - {fileID: 1465359432}
   - {fileID: 1336583589}
   - {fileID: 595378194}
   - {fileID: 1280159689}
-  - {fileID: 342872245}
+  - {fileID: 473976747}
   - {fileID: 1922234821}
   - {fileID: 1496645992}
-  - {fileID: 473976747}
-  - {fileID: 887415597}
-  - {fileID: 1183389125}
-  - {fileID: 121617528}
-  - {fileID: 2025204840}
-  - {fileID: 752470541}
+  - {fileID: 342872245}
   m_Father: {fileID: 2084976339}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
@@ -29761,7 +29761,7 @@ MonoBehaviour:
   m_VolumeTrigger: {fileID: 0}
   m_VolumeFrameworkUpdateModeOption: 2
   m_RenderPostProcessing: 1
-  m_Antialiasing: 1
+  m_Antialiasing: 0
   m_AntialiasingQuality: 2
   m_StopNaN: 0
   m_Dithering: 0
@@ -37591,6 +37591,52 @@ LightingSettings:
   m_LightGridMaxCells: 262144
   m_DirectEmissiveSamplingMode: 2
   m_IndirectEmissiveSamplingMode: 1
+--- !u!1 &1984630124
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1984630125}
+  - component: {fileID: 1984630127}
+  m_Layer: 0
+  m_Name: TileOutlineRenderer
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1984630125
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1984630124}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2031376951}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1984630127
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1984630124}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3fcf0563d210a23ef967717000d0fd8e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_TileGrid: {fileID: 2031376952}
+  m_TileOutlinerShader: {fileID: 4800000, guid: 0ed0b509e864c62e78fb6b50cbbc319e, type: 3}
 --- !u!1 &1992142805
 GameObject:
   m_ObjectHideFlags: 0
@@ -37966,6 +38012,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1707224956}
+  - {fileID: 1984630125}
   - {fileID: 318728521}
   - {fileID: 20020936}
   - {fileID: 1241381714}
