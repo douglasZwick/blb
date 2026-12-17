@@ -72,9 +72,9 @@ public class BlbTool : MonoBehaviour
   }
 
 
-  protected void AddRequest(Vector2Int gridIndex, TileType tileType, bool cloning = true)
+  protected void AddRequest(Vector2Int gridIndex, TileType tileType, bool cloning = true, bool secondary = false)
   {
-    m_TileGrid.AddRequest(gridIndex, tileType, cloning: cloning);
+    m_TileGrid.AddRequest(gridIndex, tileType, cloning: cloning, secondary: secondary);
   }
 
 
