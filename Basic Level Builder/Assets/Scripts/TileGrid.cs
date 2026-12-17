@@ -341,9 +341,9 @@ public class TileGrid : MonoBehaviour
 
 
   public void AddRequest(Vector2Int gridIndex, TileType tileType, bool cloning = true,
-    bool checkUniqueness = true, bool recomputeBounds = true)
+    bool checkUniqueness = true, bool recomputeBounds = true, bool secondary = false)
   {
-    TileState state = GlobalData.GetTileState(GetTileDirectionType(tileType));
+    TileState state = GlobalData.GetTileState(GetTileDirectionType(tileType), secondary);
     state.Type = tileType;
 
     AddRequest(gridIndex, state, cloning, checkUniqueness, recomputeBounds);

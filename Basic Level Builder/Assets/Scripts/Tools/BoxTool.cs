@@ -60,7 +60,7 @@ public class BoxTool : BlbTool
     else if (m_RightBusy)
     {
       m_RightBusy = false;
-      PointerUpHelper(m_EndIndex, GlobalData.GetSelectedSecondaryTile());
+      PointerUpHelper(m_EndIndex, GlobalData.GetSelectedSecondaryTile(), true);
     }
   }
 
@@ -138,11 +138,11 @@ public class BoxTool : BlbTool
       return;
 
     m_RightBusy = false;
-    PointerUpHelper(te.GridIndex, GlobalData.GetSelectedSecondaryTile());
+    PointerUpHelper(te.GridIndex, GlobalData.GetSelectedSecondaryTile(), true);
   }
 
 
-  void PointerUpHelper(Vector2Int gridIndex, TileType tileType)
+  void PointerUpHelper(Vector2Int gridIndex, TileType tileType, bool secondary = false)
   {
     // TODO: this check seems unnecessary
     if (!m_ToolsPalette.IsBoxActive())
@@ -162,7 +162,7 @@ public class BoxTool : BlbTool
         var yIndex = j * dirYMultiplier;
         var indexOffset = new Vector2Int(xIndex, yIndex);
         var newGridIndex = m_StartIndex + indexOffset;
-        AddRequest(newGridIndex, tileType, cloning: false);
+        AddRequest(newGridIndex, tileType, cloning: false, secondary: secondary);
       }
     }
 

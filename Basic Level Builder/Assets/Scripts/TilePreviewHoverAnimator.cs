@@ -10,17 +10,17 @@ public class TilePreviewHoverAnimator : MonoBehaviour, IPointerEnterHandler, IPo
 
   public void OnPointerEnter(PointerEventData eventData)
   {
-    m_TileIconUpdater.JigglePrimaryTile(m_Clockwise ? -1 : 1);
+    m_TileIconUpdater.JigglePreviewTile(m_Clockwise ? -1 : 1);
   }
 
   public void OnPointerExit(PointerEventData eventData)
   {
-    m_TileIconUpdater.CancelPrimaryTileJiggle();
+    m_TileIconUpdater.CancelPreviewTileJiggle();
   }
 
   private void OnDisable()
   {
     if (m_TileIconUpdater != null)
-      m_TileIconUpdater.CancelPrimaryTileJiggle();
+      m_TileIconUpdater.CancelPreviewTileJiggle();
   }
 }

@@ -628,9 +628,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fe1392e5df51153418a23c4e1f4b946e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  m_UseAdaptiveHotkeyText: 1
+  m_UseAdaptiveHotkeyText: 0
   m_PrefaceText: Rotate Right
-  m_Text: 
+  m_Text: 'Rotate Right\nHotkey: (Shift +) E'
   m_TooltipPrefab: {fileID: 3956001862937307442, guid: 13d12636cc140d346b13d5ca53a5625d, type: 3}
 --- !u!1 &54303884
 GameObject:
@@ -15141,6 +15141,112 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_HorizontalFit: 2
   m_VerticalFit: 0
+--- !u!1 &684299054
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 684299055}
+  - component: {fileID: 684299056}
+  m_Layer: 5
+  m_Name: Hotkeys
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &684299055
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 684299054}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1044690605}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &684299056
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 684299054}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79f6096ac2dc4234490189d4e446d560, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_List:
+  - m_Action: {fileID: 7727032971491509709, guid: b7128b6c707f0fe748a4f5e9afca70e4, type: 3}
+    m_Event:
+      m_PersistentCalls:
+        m_Calls:
+        - m_Target: {fileID: 1044690607}
+          m_TargetAssemblyTypeName: PathTool, Assembly-CSharp
+          m_MethodName: Cancel
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+    m_SubjectToHotkeyDisabling: 1
+    m_AllowedInPlayMode: 0
+    m_AllowedInUiPopups: 0
+  - m_Action: {fileID: 392368643174621059, guid: b7128b6c707f0fe748a4f5e9afca70e4, type: 3}
+    m_Event:
+      m_PersistentCalls:
+        m_Calls:
+        - m_Target: {fileID: 1044690607}
+          m_TargetAssemblyTypeName: PathTool, Assembly-CSharp
+          m_MethodName: Submit
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+    m_SubjectToHotkeyDisabling: 1
+    m_AllowedInPlayMode: 0
+    m_AllowedInUiPopups: 0
+  - m_Action: {fileID: 7247218895327335233, guid: b7128b6c707f0fe748a4f5e9afca70e4, type: 3}
+    m_Event:
+      m_PersistentCalls:
+        m_Calls:
+        - m_Target: {fileID: 1044690607}
+          m_TargetAssemblyTypeName: PathTool, Assembly-CSharp
+          m_MethodName: Delete
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+    m_SubjectToHotkeyDisabling: 1
+    m_AllowedInPlayMode: 0
+    m_AllowedInUiPopups: 0
 --- !u!1 &711098781
 GameObject:
   m_ObjectHideFlags: 0
@@ -16017,6 +16123,7 @@ RectTransform:
   m_Children:
   - {fileID: 1043584107}
   - {fileID: 599759645}
+  - {fileID: 984673501}
   m_Father: {fileID: 1399586400}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -16175,63 +16282,6 @@ MonoBehaviour:
         - m_Target: {fileID: 803413659}
           m_TargetAssemblyTypeName: BlbTool, Assembly-CSharp
           m_MethodName: RequestActivate
-          m_Mode: 1
-          m_Arguments:
-            m_ObjectArgument: {fileID: 0}
-            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-            m_IntArgument: 0
-            m_FloatArgument: 0
-            m_StringArgument: 
-            m_BoolArgument: 0
-          m_CallState: 2
-    m_SubjectToHotkeyDisabling: 1
-    m_AllowedInPlayMode: 0
-    m_AllowedInUiPopups: 0
-  - m_Action: {fileID: -710194331475047248, guid: b7128b6c707f0fe748a4f5e9afca70e4, type: 3}
-    m_Event:
-      m_PersistentCalls:
-        m_Calls:
-        - m_Target: {fileID: 803413659}
-          m_TargetAssemblyTypeName: SelectorTool, Assembly-CSharp
-          m_MethodName: Cut
-          m_Mode: 1
-          m_Arguments:
-            m_ObjectArgument: {fileID: 0}
-            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-            m_IntArgument: 0
-            m_FloatArgument: 0
-            m_StringArgument: 
-            m_BoolArgument: 0
-          m_CallState: 2
-    m_SubjectToHotkeyDisabling: 1
-    m_AllowedInPlayMode: 0
-    m_AllowedInUiPopups: 0
-  - m_Action: {fileID: -8185567601988124587, guid: b7128b6c707f0fe748a4f5e9afca70e4, type: 3}
-    m_Event:
-      m_PersistentCalls:
-        m_Calls:
-        - m_Target: {fileID: 803413659}
-          m_TargetAssemblyTypeName: SelectorTool, Assembly-CSharp
-          m_MethodName: Copy
-          m_Mode: 1
-          m_Arguments:
-            m_ObjectArgument: {fileID: 0}
-            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-            m_IntArgument: 0
-            m_FloatArgument: 0
-            m_StringArgument: 
-            m_BoolArgument: 0
-          m_CallState: 2
-    m_SubjectToHotkeyDisabling: 1
-    m_AllowedInPlayMode: 0
-    m_AllowedInUiPopups: 0
-  - m_Action: {fileID: -7533174510393457747, guid: b7128b6c707f0fe748a4f5e9afca70e4, type: 3}
-    m_Event:
-      m_PersistentCalls:
-        m_Calls:
-        - m_Target: {fileID: 803413659}
-          m_TargetAssemblyTypeName: SelectorTool, Assembly-CSharp
-          m_MethodName: Paste
           m_Mode: 1
           m_Arguments:
             m_ObjectArgument: {fileID: 0}
@@ -20064,6 +20114,112 @@ SpriteMask:
   m_IsCustomRangeActive: 1
   m_SpriteSortPoint: 0
   m_MaskSource: 0
+--- !u!1 &984673500
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 984673501}
+  - component: {fileID: 984673502}
+  m_Layer: 5
+  m_Name: Hotkeys
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &984673501
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 984673500}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 803413655}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &984673502
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 984673500}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79f6096ac2dc4234490189d4e446d560, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_List:
+  - m_Action: {fileID: -710194331475047248, guid: b7128b6c707f0fe748a4f5e9afca70e4, type: 3}
+    m_Event:
+      m_PersistentCalls:
+        m_Calls:
+        - m_Target: {fileID: 803413659}
+          m_TargetAssemblyTypeName: SelectorTool, Assembly-CSharp
+          m_MethodName: Cut
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+    m_SubjectToHotkeyDisabling: 1
+    m_AllowedInPlayMode: 0
+    m_AllowedInUiPopups: 0
+  - m_Action: {fileID: -8185567601988124587, guid: b7128b6c707f0fe748a4f5e9afca70e4, type: 3}
+    m_Event:
+      m_PersistentCalls:
+        m_Calls:
+        - m_Target: {fileID: 803413659}
+          m_TargetAssemblyTypeName: SelectorTool, Assembly-CSharp
+          m_MethodName: Copy
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+    m_SubjectToHotkeyDisabling: 1
+    m_AllowedInPlayMode: 0
+    m_AllowedInUiPopups: 0
+  - m_Action: {fileID: -7533174510393457747, guid: b7128b6c707f0fe748a4f5e9afca70e4, type: 3}
+    m_Event:
+      m_PersistentCalls:
+        m_Calls:
+        - m_Target: {fileID: 803413659}
+          m_TargetAssemblyTypeName: SelectorTool, Assembly-CSharp
+          m_MethodName: Paste
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+    m_SubjectToHotkeyDisabling: 1
+    m_AllowedInPlayMode: 0
+    m_AllowedInUiPopups: 0
 --- !u!1 &1011472584
 GameObject:
   m_ObjectHideFlags: 0
@@ -20593,6 +20749,7 @@ RectTransform:
   m_Children:
   - {fileID: 527191470}
   - {fileID: 969231292}
+  - {fileID: 684299055}
   m_Father: {fileID: 1399586400}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -20754,63 +20911,6 @@ MonoBehaviour:
         - m_Target: {fileID: 1044690607}
           m_TargetAssemblyTypeName: BlbTool, Assembly-CSharp
           m_MethodName: RequestActivate
-          m_Mode: 1
-          m_Arguments:
-            m_ObjectArgument: {fileID: 0}
-            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-            m_IntArgument: 0
-            m_FloatArgument: 0
-            m_StringArgument: 
-            m_BoolArgument: 0
-          m_CallState: 2
-    m_SubjectToHotkeyDisabling: 1
-    m_AllowedInPlayMode: 0
-    m_AllowedInUiPopups: 0
-  - m_Action: {fileID: 7727032971491509709, guid: b7128b6c707f0fe748a4f5e9afca70e4, type: 3}
-    m_Event:
-      m_PersistentCalls:
-        m_Calls:
-        - m_Target: {fileID: 1044690607}
-          m_TargetAssemblyTypeName: PathTool, Assembly-CSharp
-          m_MethodName: Cancel
-          m_Mode: 1
-          m_Arguments:
-            m_ObjectArgument: {fileID: 0}
-            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-            m_IntArgument: 0
-            m_FloatArgument: 0
-            m_StringArgument: 
-            m_BoolArgument: 0
-          m_CallState: 2
-    m_SubjectToHotkeyDisabling: 1
-    m_AllowedInPlayMode: 0
-    m_AllowedInUiPopups: 0
-  - m_Action: {fileID: 392368643174621059, guid: b7128b6c707f0fe748a4f5e9afca70e4, type: 3}
-    m_Event:
-      m_PersistentCalls:
-        m_Calls:
-        - m_Target: {fileID: 1044690607}
-          m_TargetAssemblyTypeName: PathTool, Assembly-CSharp
-          m_MethodName: Submit
-          m_Mode: 1
-          m_Arguments:
-            m_ObjectArgument: {fileID: 0}
-            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-            m_IntArgument: 0
-            m_FloatArgument: 0
-            m_StringArgument: 
-            m_BoolArgument: 0
-          m_CallState: 2
-    m_SubjectToHotkeyDisabling: 1
-    m_AllowedInPlayMode: 0
-    m_AllowedInUiPopups: 0
-  - m_Action: {fileID: 7247218895327335233, guid: b7128b6c707f0fe748a4f5e9afca70e4, type: 3}
-    m_Event:
-      m_PersistentCalls:
-        m_Calls:
-        - m_Target: {fileID: 1044690607}
-          m_TargetAssemblyTypeName: PathTool, Assembly-CSharp
-          m_MethodName: Delete
           m_Mode: 1
           m_Arguments:
             m_ObjectArgument: {fileID: 0}
@@ -39411,9 +39511,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fe1392e5df51153418a23c4e1f4b946e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  m_UseAdaptiveHotkeyText: 1
+  m_UseAdaptiveHotkeyText: 0
   m_PrefaceText: Rotate Left
-  m_Text: 
+  m_Text: 'Rotate Left\nHotkey: (Shift +) Q'
   m_TooltipPrefab: {fileID: 3956001862937307442, guid: 13d12636cc140d346b13d5ca53a5625d, type: 3}
 --- !u!1 &4590336101818178664
 GameObject:

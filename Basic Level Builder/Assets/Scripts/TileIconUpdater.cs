@@ -8,6 +8,7 @@ Copyright 2018-2026, DigiPen Institute of Technology
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using NewestFileData;
 
@@ -21,22 +22,22 @@ public class TileIconUpdater : MonoBehaviour
 {
   [SerializeField]
   private Image m_PrimaryImage, m_SecondaryImage;
-  private TileType m_PrimaryTileType = TileType.SOLID, m_SecondaryTileType;
+  private TileType m_PrimaryTileType = TileType.SOLID, m_SecondaryTileType = TileType.EMPTY;
   [SerializeField]
   private List<TileSpriteRotations> m_TileRotationSprites;
   [SerializeField]
   private GameObject m_RotateArrowLeft, m_RotateArrowRight;
   private TilesPalette m_TilesPalette;
-  private Quaternion m_PrimaryBaseRotation;
-  private ActionSequence m_JiggleSequence;
+  private Quaternion m_PrimaryBaseRotation, m_SecondaryBaseRotation;
+  private ActionSequence m_PrimaryJiggleSequence, m_SecondaryJiggleSequence;
 
   private void Awake()
   {
-    GlobalData.PrimaryTileChanged += OnPrimaryTileChanged;
-    GlobalData.SecondaryTileChanged += OnSecondaryTileChanged;
+    GlobalData.TileChanged += OnTileChanged;
     GlobalData.TileRotated += OnTileRotated;
     m_TilesPalette = FindAnyObjectByType<TilesPalette>();
     m_PrimaryBaseRotation = m_PrimaryImage.transform.localRotation;
+    m_SecondaryBaseRotation = m_SecondaryImage.transform.localRotation;
   }
 
   private void Start()
@@ -44,46 +45,74 @@ public class TileIconUpdater : MonoBehaviour
     ToggleRotateArrows();
   }
 
-  public void JigglePrimaryTile(int direction)
+  public void JigglePreviewTile(int direction)
   {
     direction = Mathf.Clamp(direction, -1, 1);
     if (direction == 0)
       return;
 
-    CancelPrimaryTileJiggle();
+    CancelPreviewTileJiggle();
 
-    float baseRotation = m_PrimaryBaseRotation.eulerAngles.z;
-    float offsetRotation = direction * 10.0f;
-    m_JiggleSequence = ActionMaster.Actions.Sequence();
+    if (HasTileDirection(m_PrimaryTileType))
+      m_PrimaryJiggleSequence = CreateJiggleSequence(m_PrimaryImage, m_PrimaryBaseRotation, direction);
+    if (HasTileDirection(m_SecondaryTileType))
+      m_SecondaryJiggleSequence = CreateJiggleSequence(m_SecondaryImage, m_SecondaryBaseRotation, direction);
+  }
+
+  public void CancelPreviewTileJiggle()
+  {
+    CancelJiggle(m_PrimaryJiggleSequence, m_PrimaryImage, m_PrimaryBaseRotation);
+    m_PrimaryJiggleSequence = null;
+    CancelJiggle(m_SecondaryJiggleSequence, m_SecondaryImage, m_SecondaryBaseRotation);
+    m_SecondaryJiggleSequence = null;
+  }
+
+  private static ActionSequence CreateJiggleSequence(Image image, Quaternion baseRotation, int direction)
+  {
+    float baseAngle = baseRotation.eulerAngles.z;
+    float offsetAngle = direction * 10.0f;
+    ActionSequence sequence = ActionMaster.Actions.Sequence();
     Ease easeIn = new(Ease.Sin.In);
     Ease easeOut = new(Ease.Sin.Out);
-    m_JiggleSequence.Rotate2D(m_PrimaryImage.gameObject, baseRotation + offsetRotation, 0.15f, easeIn);
-    m_JiggleSequence.Rotate2D(m_PrimaryImage.gameObject, baseRotation, 0.15f, easeOut);
-    m_JiggleSequence.Rotate2D(m_PrimaryImage.gameObject, baseRotation + offsetRotation, 0.15f, easeIn);
-    m_JiggleSequence.Rotate2D(m_PrimaryImage.gameObject, baseRotation, 0.15f, easeOut);
+    sequence.Rotate2D(image.gameObject, baseAngle + offsetAngle, 0.15f, easeIn);
+    sequence.Rotate2D(image.gameObject, baseAngle, 0.15f, easeOut);
+    sequence.Rotate2D(image.gameObject, baseAngle + offsetAngle, 0.15f, easeIn);
+    sequence.Rotate2D(image.gameObject, baseAngle, 0.15f, easeOut);
+    return sequence;
   }
 
-  public void CancelPrimaryTileJiggle()
+  private static void CancelJiggle(ActionSequence sequence, Image image, Quaternion baseRotation)
   {
-    m_JiggleSequence?.Cancel();
-    m_JiggleSequence = null;
-    m_PrimaryImage.transform.localRotation = m_PrimaryBaseRotation;
+    sequence?.Cancel();
+    if (sequence != null)
+      image.transform.localRotation = baseRotation;
   }
 
-  void OnTileRotated()
+  void OnTileRotated(bool secondary)
   {
-    ApplyTileVisual(m_PrimaryTileType, m_PrimaryImage, GetTileDirection(m_PrimaryTileType), true);
-    ApplyTileVisual(m_SecondaryTileType, m_SecondaryImage, GetTileDirection(m_SecondaryTileType), true);
+    if (secondary)
+      ApplyTileVisual(m_SecondaryTileType, m_SecondaryImage, GetTileDirection(m_SecondaryTileType, true), true);
+    else
+      ApplyTileVisual(m_PrimaryTileType, m_PrimaryImage, GetTileDirection(m_PrimaryTileType), true);
   }
 
   public void RotateTileLeft()
   {
-    GlobalData.RotateSelectedTileCounterClockwise();
+    bool secondary = IsSecondaryModifierPressed();
+    if (HasTileDirection(secondary ? m_SecondaryTileType : m_PrimaryTileType))
+      GlobalData.RotateSelectedTileCounterClockwise(secondary);
   }
 
   public void RotateTileRight()
   {
-    GlobalData.RotateSelectedTileClockwise();
+    bool secondary = IsSecondaryModifierPressed();
+    if (HasTileDirection(secondary ? m_SecondaryTileType : m_PrimaryTileType))
+      GlobalData.RotateSelectedTileClockwise(secondary);
+  }
+
+  private static bool IsSecondaryModifierPressed()
+  {
+    return Keyboard.current != null && Keyboard.current.shiftKey.isPressed;
   }
 
   private void ApplyTileVisual(TileType tileType, Image img, Direction direction, bool animateRotation = false)
@@ -121,64 +150,59 @@ public class TileIconUpdater : MonoBehaviour
     {
       ActionMaster.Actions.CancelAllInTreeRegarding(img.gameObject);
       ActionMaster.Actions.Rotate2D(img.gameObject, targetRotation.eulerAngles.z, 0.2f, new Ease(Ease.Back.Out));
-      if (img == m_PrimaryImage)
-        m_PrimaryBaseRotation = targetRotation;
+      SetBaseRotation(img, targetRotation);
     }
     else
     {
       img.transform.localRotation = targetRotation;
-      SetPrimaryBaseRotation(img);
+      SetBaseRotation(img, img.transform.localRotation);
     }
   }
 
-  private void SetPrimaryBaseRotation(Image img)
+  private void SetBaseRotation(Image img, Quaternion rotation)
   {
     if (img == m_PrimaryImage)
-      m_PrimaryBaseRotation = img.transform.localRotation;
+      m_PrimaryBaseRotation = rotation;
+    else if (img == m_SecondaryImage)
+      m_SecondaryBaseRotation = rotation;
   }
 
-  void OnPrimaryTileChanged(TileType type)
+  void OnTileChanged(TileType type, bool secondary)
   {
-    // Reset tile rotation
-    GlobalData.SetSelectedTileRotation(Direction.RIGHT);
+    if (secondary)
+      m_SecondaryTileType = type;
+    else
+      m_PrimaryTileType = type;
 
-    m_PrimaryTileType = type;
-    ApplyTileVisual(type, m_PrimaryImage, GetTileDirection(type));
+    if (!HasTileDirection(type))
+      GlobalData.SetSelectedTileRotation(Direction.RIGHT, secondary);
+
+    if (secondary)
+      ApplyTileVisual(type, m_SecondaryImage, GetTileDirection(type, true));
+    else
+      ApplyTileVisual(type, m_PrimaryImage, GetTileDirection(type));
+
     ToggleRotateArrows();
   }
 
   void ToggleRotateArrows()
   {
-    // Remove rotate arrows on tiles without a rotator
-    GameObject tilePrefab = m_TilesPalette.GetPrefabFromType(m_PrimaryTileType);
-    if (tilePrefab != null && tilePrefab.TryGetComponent(out TileDirection _))
-    {
-      m_RotateArrowLeft.SetActive(true);
-      m_RotateArrowRight.SetActive(true);
-    }
-    else
-    {
-      m_RotateArrowLeft.SetActive(false);
-      m_RotateArrowRight.SetActive(false);
-    }
+    bool hasRotatableTile = HasTileDirection(m_PrimaryTileType) || HasTileDirection(m_SecondaryTileType);
+    m_RotateArrowLeft.SetActive(hasRotatableTile);
+    m_RotateArrowRight.SetActive(hasRotatableTile);
   }
-
-
-  void OnSecondaryTileChanged(TileType type)
+  private bool HasTileDirection(TileType type)
   {
-    // Reset tile rotation
-    GlobalData.SetSelectedTileRotation(Direction.RIGHT);
-    
-    m_SecondaryTileType = type;
-    ApplyTileVisual(type, m_SecondaryImage, GetTileDirection(type));
+    GameObject tilePrefab = m_TilesPalette.GetPrefabFromType(type);
+    return tilePrefab != null && tilePrefab.TryGetComponent(out TileDirection _);
   }
 
-  private Direction GetTileDirection(TileType type)
+  private Direction GetTileDirection(TileType type, bool secondary = false)
   {
     GameObject tilePrefab = m_TilesPalette.GetPrefabFromType(type);
     if (tilePrefab != null && tilePrefab.TryGetComponent(out TileDirection tileDirection))
     {
-      return GlobalData.GetTileState(tileDirection.m_DirectionType).Direction;
+      return GlobalData.GetTileState(tileDirection.m_DirectionType, secondary).Direction;
     }
 
     // If the tile dosn't have a tileDirection then don't rotate the preview
@@ -187,8 +211,7 @@ public class TileIconUpdater : MonoBehaviour
 
   private void OnDestroy()
   {
-    GlobalData.PrimaryTileChanged -= OnPrimaryTileChanged;
-    GlobalData.SecondaryTileChanged -= OnSecondaryTileChanged;
+    GlobalData.TileChanged -= OnTileChanged;
     GlobalData.TileRotated -= OnTileRotated;
   }
 }

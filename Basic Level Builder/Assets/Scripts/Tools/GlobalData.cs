@@ -301,17 +301,13 @@ public static class GlobalData
   //Currently selected secondary (right mouse) tile.
   static TileType m_SelectedSecondaryTile = TileType.EMPTY;
 
-  // The direction for a tile with only two directions will be in
-  static int m_DuoDirectionRotation = 0;
+  static TileState m_PrimaryTileState = new();
+  static TileState m_SecondaryTileState = new();
 
-  static TileState m_TileState = new();
+  public delegate void TileChangedEvent(TileType tileType, bool secondary);
+  public static event TileChangedEvent TileChanged;
 
-  //Events to register tile selection changing.
-  public delegate void TileTypeEvent(TileType _tileType);
-  public static event TileTypeEvent PrimaryTileChanged;
-  public static event TileTypeEvent SecondaryTileChanged;
-
-  public delegate void TileRotationEvent();
+  public delegate void TileRotationEvent(bool secondary);
   public static event TileRotationEvent TileRotated;
 
   /**
@@ -340,7 +336,7 @@ public static class GlobalData
     m_SelectedPrimaryTile = _tileType;
 
     //Call the event if anything is attached.
-    PrimaryTileChanged?.Invoke(m_SelectedPrimaryTile);
+    TileChanged?.Invoke(m_SelectedPrimaryTile, false);
   }
 
   /**
@@ -369,7 +365,7 @@ public static class GlobalData
     m_SelectedSecondaryTile = _tileType;
 
     //Call the event if anything is attached.
-    SecondaryTileChanged?.Invoke(m_SelectedSecondaryTile);
+    TileChanged?.Invoke(m_SelectedSecondaryTile, true);
   }
 
   /**
@@ -380,7 +376,12 @@ public static class GlobalData
   **/
   public static TileState GetTileState()
   {
-    return m_TileState;
+    return GetTileState(false);
+  }
+
+  public static TileState GetTileState(bool secondary)
+  {
+    return secondary ? m_SecondaryTileState : m_PrimaryTileState;
   }
 
   /**
@@ -389,15 +390,13 @@ public static class GlobalData
   * INPUTS       : directionType: the type of direction setting the tile has
   * OUTPUTS      : TileState
   **/
-  public static TileState GetTileState(DirectionType directionType)
+  public static TileState GetTileState(DirectionType directionType, bool secondary = false)
   {
+    TileState state = GetTileState(secondary);
     if (directionType == DirectionType.ORTHOGONAL)
-      return GetTileState();
+      return state;
 
-
-    TileState state = m_TileState;
-
-    int dir = m_DuoDirectionRotation * 2;
+    int dir = ((int)state.Direction).Mod(2) * 2;
     if (directionType == DirectionType.UP_DOWN)
       ++dir;
     state.Direction = (Direction)dir;
@@ -411,32 +410,42 @@ public static class GlobalData
   * INPUTS       : _direction - The direction to rotate the tile to.
   * OUTPUTS      : None
   **/
-  public static void SetSelectedTileRotation(Direction _direction)
+  public static void SetSelectedTileRotation(Direction _direction, bool secondary = false)
   {
-    m_TileState.Direction = _direction;
-    // Convert the direction to left or right
-    m_DuoDirectionRotation = ((int)_direction).Mod(2);
+    TileState state = GetTileState(secondary);
+    state.Direction = _direction;
+    SetTileState(secondary, state);
 
     //Call the event if anything is attached.
-    TileRotated?.Invoke();
+    TileRotated?.Invoke(secondary);
   }
 
-  public static void RotateSelectedTileClockwise()
+  public static void RotateSelectedTileClockwise(bool secondary = false)
   {
-    m_TileState.Direction = GetRotatedDirectionByAmount(m_TileState.Direction, 1);
-    m_DuoDirectionRotation = (m_DuoDirectionRotation + 1).Mod(2);
+    TileState state = GetTileState(secondary);
+    state.Direction = GetRotatedDirectionByAmount(state.Direction, 1);
+    SetTileState(secondary, state);
 
     //Call the event if anything is attached.
-    TileRotated?.Invoke();
+    TileRotated?.Invoke(secondary);
   }
 
-  public static void RotateSelectedTileCounterClockwise()
+  public static void RotateSelectedTileCounterClockwise(bool secondary = false)
   {
-    m_TileState.Direction = GetRotatedDirectionByAmount(m_TileState.Direction, -1);
-    m_DuoDirectionRotation = (m_DuoDirectionRotation - 1).Mod(2);
+    TileState state = GetTileState(secondary);
+    state.Direction = GetRotatedDirectionByAmount(state.Direction, -1);
+    SetTileState(secondary, state);
 
     //Call the event if anything is attached.
-    TileRotated?.Invoke();
+    TileRotated?.Invoke(secondary);
+  }
+
+  static void SetTileState(bool secondary, TileState state)
+  {
+    if (secondary)
+      m_SecondaryTileState = state;
+    else
+      m_PrimaryTileState = state;
   }
 
   static Direction GetRotatedDirectionByAmount(Direction _direction, int amount)

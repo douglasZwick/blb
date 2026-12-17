@@ -72,7 +72,7 @@ public class BrushTool : BlbTool
 
     m_RightBusy = true;
     BeginBatch();
-    PaintHelper(te, GlobalData.GetSelectedSecondaryTile());
+    PaintHelper(te, GlobalData.GetSelectedSecondaryTile(), true);
   }
 
 
@@ -90,7 +90,7 @@ public class BrushTool : BlbTool
     if (GlobalData.IsInPlayMode() || !m_RightBusy)
       return;
 
-    PaintHelper(te, GlobalData.GetSelectedSecondaryTile());
+    PaintHelper(te, GlobalData.GetSelectedSecondaryTile(), true);
   }
 
 
@@ -114,8 +114,8 @@ public class BrushTool : BlbTool
   }
 
 
-  void PaintHelper(ToolEvent te, TileType tileType)
+  void PaintHelper(ToolEvent te, TileType tileType, bool secondary = false)
   {
-    AddRequest(te.GridIndex, tileType, cloning: false);
+    AddRequest(te.GridIndex, tileType, cloning: false, secondary: secondary);
   }
 }
